@@ -36,6 +36,9 @@ jobs:
       - name: Draw every screen
         timeout-minutes: 5
         run: '"dist/Agent ROI.app/Contents/MacOS/AgentROI" --snapshots "$PWD/screens"'
+      - name: Use the app
+        timeout-minutes: 6
+        run: bash .github/tour/tour.sh
       - name: Zip the app
         run: ditto -c -k --keepParent "dist/Agent ROI.app" "Agent ROI.zip"
       - uses: actions/upload-artifact@v4
@@ -44,4 +47,5 @@ jobs:
           name: ${{ matrix.os }}
           path: |
             screens
+            tour
             Agent ROI.zip

@@ -247,7 +247,10 @@ private struct SpendHistory: View {
         let focus = hovered.flatMap { date in history.first { LocalClock.india.monthInterval(containing: date).start == $0.month } } ?? history.last
         VStack(alignment: .leading, spacing: Gap.m) {
             SectionHeader("Spending", focus.map(caption) ?? "Bills you add build this history")
-            if history.count > 1 || history.contains(where: { $0.invoiced != nil }) {
+            if let first = history.first, let last = history.last, history.count > 1 || last.invoiced != nil {
+                let scale = AxisScale(upTo: history.compactMap { ($0.invoiced ?? $0.planned)?.double }.max() ?? 0)
+                // Up to the end of the last month, or its label has no room and is dropped.
+                let months = LocalClock.india.monthInterval(containing: first.month).start...LocalClock.india.monthInterval(containing: last.month).end
                 Chart(history) { month in
                     if let paid = month.invoiced {
                         BarMark(x: .value("Month", month.month, unit: .month, calendar: LocalClock.india.calendar), y: .value("Rupees", paid.double), width: .fixed(22)).foregroundStyle(Ink.blue).cornerRadius(4)
@@ -258,8 +261,10 @@ private struct SpendHistory: View {
                     }
                 }
                 .chartXSelection(value: $hovered)
-                .chartXAxis { AxisMarks(values: .stride(by: .month)) { value in AxisValueLabel(centered: true) { if let date = value.as(Date.self) { Text(LocalClock.india.format(date, "MMM")).font(.small).foregroundStyle(Ink.tertiary) } } } }
-                .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in AxisGridLine().foregroundStyle(Ink.hairline); AxisValueLabel { if let amount = value.as(Double.self) { Text(INRFormat.compact(Decimal(amount).rounded(0))).font(.small).foregroundStyle(Ink.tertiary) } } } }
+                .chartXScale(domain: months)
+                .chartYScale(domain: 0...scale.top)
+                .chartXAxis { AxisMarks(values: .stride(by: .month, calendar: LocalClock.india.calendar)) { value in AxisValueLabel(centered: true) { if let date = value.as(Date.self) { Text(LocalClock.india.format(date, "MMM")).font(.small).foregroundStyle(Ink.tertiary) } } } }
+                .chartYAxis { AxisMarks(position: .leading, values: scale.ticks) { value in AxisGridLine().foregroundStyle(Ink.hairline); AxisValueLabel { if let amount = value.as(Double.self) { Text(INRFormat.string(Decimal(amount).rounded(0))).font(.small).foregroundStyle(Ink.tertiary) } } } }
                 .frame(height: 170)
                 HStack(spacing: Gap.m) { ChartKey(color: Ink.blue, text: "Billed"); ChartKey(color: Ink.blue.opacity(0.25), text: "Plan prices, no bill added") }
             }

@@ -1,5 +1,6 @@
 import AgentROICore
 import AppKit
+import ScreenCaptureKit
 import SwiftUI
 
 /// Renders every screen with the sample account, for checking the design without clicking through it:
@@ -24,22 +25,30 @@ import SwiftUI
     }
 
     private static func capture(_ view: some View, size: CGSize, appearance: NSAppearance.Name, to file: URL) async {
-        // On screen, because macOS pauses animations in windows nobody can see.
-        let window = NSWindow(contentRect: CGRect(origin: NSScreen.main?.visibleFrame.origin ?? .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        // On screen and active, because macOS pauses animations in windows nobody can see and greys out controls in the others.
+        let window = Stage(contentRect: CGRect(origin: NSScreen.main?.visibleFrame.origin ?? .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.level = .floating
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: appearance)
-        let host = NSHostingView(rootView: view)
-        host.frame = CGRect(origin: .zero, size: size)
-        window.contentView = host
-        window.orderFrontRegardless()
+        window.contentView = NSHostingView(rootView: view)
+        window.setContentSize(size)
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
         // Long enough for the opening animations to settle.
         try? await Task.sleep(for: .seconds(2.5))
-        host.layoutSubtreeIfNeeded()
-        if let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            try? bitmap.representation(using: .png, properties: [:])?.write(to: file)
-        }
+        if let image = await picture(of: window) { try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: file) }
         window.close()
     }
+
+    /// The system's own capture, because glass exists only after the window server has drawn it. An app may capture its own windows without asking.
+    private static func picture(of window: NSWindow) async -> CGImage? {
+        guard let content = try? await SCShareableContent.currentProcess, let own = content.windows.first(where: { $0.windowID == CGWindowID(window.windowNumber) }) else { return nil }
+        let options = SCStreamConfiguration(), scale = window.backingScaleFactor
+        options.width = Int(window.frame.width * scale); options.height = Int(window.frame.height * scale)
+        options.showsCursor = false
+        options.ignoreShadowsSingleWindow = true
+        return try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: own), configuration: options)
+    }
+
+    private final class Stage: NSWindow { override var canBecomeKey: Bool { true } }
 }

@@ -89,7 +89,7 @@ struct AppTests {
         // Demo and real data never mix
         let real = m.subscriptions, seen = m.eventCount
         try (0..<4_000).map { line("bulk\($0)", now.addingTimeInterval(-Double($0) * 60), session: "s\($0 % 9)") }.joined().write(to: claude.appending(path: "projects/p/s2.jsonl"), atomically: true, encoding: .utf8)
-        async let scanning: Void = m.sync(.claudeUsage)
+        let syncing = m; async let scanning: Void = syncing.sync(.claudeUsage)
         await Task.yield(); m.enterDemo(); await scanning; await quiet(m)
         check("a sync in flight stays out of the sample account", m.isDemo && m.eventCount == DemoData.make(now: Date()).events.count, "\(m.eventCount)")
         check("the sample has alerts of its own", !m.alerts.isEmpty, "")

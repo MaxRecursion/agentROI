@@ -352,6 +352,11 @@ private typealias F = Fixture
         let settled = MergerInput(sources: [4_300, 654], plan: 3_499, extra: 200, merge: 1)
         #expect(settled.shownSaving == 1_255); #expect(settled.shownPlan == 3_499); #expect(settled.shownExtra == 200)
     }
+    @Test func axesFitTheirData() {
+        #expect(AxisScale(upTo: 5_404).ticks == [0, 2_000, 4_000, 6_000]); #expect(AxisScale(upTo: 4_954).ticks == [0, 2_000, 4_000, 6_000])
+        #expect(AxisScale(upTo: 1_500).ticks == [0, 500, 1_000, 1_500]); #expect(AxisScale(upTo: 120_000).ticks == [0, 50_000, 100_000, 150_000])
+        #expect(AxisScale(upTo: 0).ticks == [0, 1]); #expect(AxisScale(upTo: 1).top >= 1)
+    }
     @Test("Nothing jumps when a saving or an extra charge first appears") func opensGradually() {
         func planY(plan: Double, extra: Double) -> CGFloat { MergerGeometry(MergerInput(sources: [4_954], plan: plan, extra: extra, merge: 1), size: size).planAnchor.y }
         #expect(abs(planY(plan: 4_954, extra: 0) - planY(plan: 4_953, extra: 0)) < 1)
