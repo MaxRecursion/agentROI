@@ -22,13 +22,25 @@ struct Dock: View {
     }
     var body: some View {
         let row = HStack { pill(1); ScrollView(.horizontal, showsIndicators: false) { HStack { pill(2); pill(3) } }.mask { Rectangle() } }.padding(6)
-        if glass { if #available(macOS 26.0, *) { row.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20)) } else { row.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20)) } } else { row }
+        #if compiler(>=6.2)
+        if glass { if #available(macOS 26.0, *) { row.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20)) } else { row } } else { row }
+        #else
+        if glass { row.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20)) } else { row }
+        #endif
     }
 }
 struct Bar: View {
     @Environment(Model.self) private var model
     var body: some View {
-        List(selection: Binding<Place?>(get: { model.place }, set: { if let p = $0 { log("fired row \(p)"); model.place = p } })) { ForEach(Place.allCases) { Label("Row \($0.rawValue)", systemImage: "star").tag($0) } }.listStyle(.sidebar)
+        List(selection: Binding<Place?>(get: { model.place }, set: { if let p = $0 { log("fired row \(p)"); model.place = p } })) {
+            ForEach(Place.allCases) { place in
+                switch ProcessInfo.processInfo.environment["ROWS"] {
+                case "badge-last": Label("Row \(place.rawValue)", systemImage: "star").tag(place).badge(place == .three ? 2 : 0)
+                case "tag-last": Label("Row \(place.rawValue)", systemImage: "star").badge(place == .three ? 2 : 0).tag(place)
+                default: Label("Row \(place.rawValue)", systemImage: "star").tag(place)
+                }
+            }
+        }.listStyle(.sidebar)
     }
 }
 struct Root: View {

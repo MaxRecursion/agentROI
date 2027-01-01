@@ -83,6 +83,8 @@ case "handclick":
     print("handclick \(arguments[1]) at \(Int(p.x)),\(Int(p.y))")
 case "selected":
     for top in tops() { _ = walk(top) { e, _ in if text(e, kAXRoleAttribute) == "AXRow" { var name = ""; _ = walk(e) { c, _ in if text(c, kAXRoleAttribute) == "AXStaticText" { name = text(c, kAXValueAttribute); return false }; return true }; print("   row", name, "selected", text(e, kAXSelectedAttribute)) }; return true } }
+case "front":
+    print("   app active \(running.isActive), frontmost \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none");", tops().map { "window \"\(text($0, kAXTitleAttribute))\" main \(text($0, kAXMainAttribute)) focused \(text($0, kAXFocusedAttribute))" }.joined(separator: ", "))
 case "state": for top in tops() { _ = walk(top) { e, _ in let l = labels(e).joined(); if l.hasPrefix("Replacing ") || l.hasPrefix("You pay ₹") { print("   merger says:", l.components(separatedBy: " with ").last!.prefix(110)); return false }; return true } }
 case "window":
     let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
