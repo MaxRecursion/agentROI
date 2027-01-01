@@ -11,9 +11,10 @@ enum Keychain {
         }
     }
     static let copilotToken = "github-copilot-billing-token"
+    private static let service = Isolation.folder == nil ? "com.agentroi.app" : "com.agentroi.app.test"
 
     private static func query(_ account: String) -> [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: "com.agentroi.app", kSecAttrAccount: account]
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account]
     }
     static func read(_ account: String) -> String? {
         var lookup = query(account), item: CFTypeRef?

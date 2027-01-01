@@ -141,8 +141,12 @@ public struct ModelRate: Codable, Hashable, Sendable {
     public var maxPrompt: Int?
 
     public func cost(_ tokens: TokenCounts) -> Decimal {
-        (Decimal(tokens.input) * input + Decimal(tokens.output) * output + Decimal(tokens.cacheRead) * cacheRead
-            + Decimal(tokens.cacheWrite5m) * cacheWrite5m + Decimal(tokens.cacheWrite1h) * cacheWrite1h) / 1_000_000
+        var total = Decimal(tokens.input) * input
+        total += Decimal(tokens.output) * output
+        total += Decimal(tokens.cacheRead) * cacheRead
+        total += Decimal(tokens.cacheWrite5m) * cacheWrite5m
+        total += Decimal(tokens.cacheWrite1h) * cacheWrite1h
+        return total / 1_000_000
     }
 }
 

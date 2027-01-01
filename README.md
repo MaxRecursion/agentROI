@@ -37,7 +37,7 @@ Prices are checked weekly on official pages. If a page can't be read, the last v
 ## Development
 
 ```sh
-swift test                     # the engine, parsers, money and dates
+bash scripts/test.sh           # every test, in a temporary home
 swift run agentroi-probe live  # reads every official pricing source now
 "dist/Agent ROI.app/Contents/MacOS/AgentROI" --snapshots ~/Desktop/agent-roi  # pictures of every screen
 "dist/Agent ROI.app/Contents/MacOS/AgentROI" --demo                           # opens the sample account

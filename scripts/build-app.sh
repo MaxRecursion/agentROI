@@ -6,26 +6,12 @@
 # Signing is ad hoc. To use your own certificate: SIGN_IDENTITY="Apple Development: …" bash scripts/build-app.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-fail() { echo "✗ $1" >&2; exit 1; }
+. scripts/xcode.sh
 
 install=no; run=no
 for option in "$@"; do
   case $option in --install) install=yes ;; --run) run=yes ;; *) fail "Unknown option $option. Use --install or --run." ;; esac
 done
-
-[ "$(uname)" = Darwin ] || fail "This runs on a Mac."
-[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 15 ] || fail "Agent ROI needs macOS 15 or later."
-
-# SwiftData's macros come with Xcode, not with the command line tools. Use Xcode here without changing the system setting.
-case "${DEVELOPER_DIR:-$(xcode-select -p 2>/dev/null || true)}" in
-  *.app/*) ;;
-  *) for xcode in /Applications/Xcode*.app; do [ -d "$xcode" ] && export DEVELOPER_DIR="$xcode/Contents/Developer"; done ;;
-esac
-case "${DEVELOPER_DIR:-$(xcode-select -p 2>/dev/null || true)}" in
-  *.app/*) ;;
-  *) fail "Xcode is missing. Install it from the App Store, open it once, then run this again." ;;
-esac
-[ "$(xcrun --sdk macosx --show-sdk-version | cut -d. -f1)" -ge 15 ] || fail "Update Xcode to version 16 or later."
 
 echo "Building…"
 xcrun swift build -c release --product AgentROI

@@ -21,6 +21,7 @@ var targets: [Target] = [
 
 #if os(macOS)
 targets.append(.executableTarget(name: "AgentROI", dependencies: ["AgentROICore"], swiftSettings: language))
+targets.append(.testTarget(name: "AgentROITests", dependencies: ["AgentROI", "agentroi-statusline"], swiftSettings: language))
 #endif
 
 let package = Package(name: "AgentROI", platforms: [.macOS(.v15)], targets: targets)

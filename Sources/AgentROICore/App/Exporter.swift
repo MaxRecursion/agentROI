@@ -27,8 +27,13 @@ public enum UsageCSV {
         var lines = ["date,provider,source,model,session,input_tokens,cache_write_5m_tokens,cache_write_1h_tokens,cache_read_tokens,output_tokens,credits,billed_usd"]
         for e in events {
             // Blank means unknown. Zero would claim a measurement that never happened.
-            let t = e.tokens, counts = [t?.input, t?.cacheWrite5m, t?.cacheWrite1h, t?.cacheRead, t?.output].map { $0.map(String.init) ?? "" }
-            lines.append(([stamp.string(from: e.timestamp), e.provider.rawValue, e.source.rawValue, e.model ?? "", e.sessionID ?? ""] + counts + [e.credits.map { "\($0)" } ?? "", e.billedUSD.map { "\($0)" } ?? ""]).map(cell).joined(separator: ","))
+            var row: [String] = [stamp.string(from: e.timestamp), e.provider.rawValue, e.source.rawValue, e.model ?? "", e.sessionID ?? ""]
+            let t = e.tokens
+            let counts: [Int?] = [t?.input, t?.cacheWrite5m, t?.cacheWrite1h, t?.cacheRead, t?.output]
+            for count in counts { row.append(count.map { String($0) } ?? "") }
+            row.append(e.credits.map { "\($0)" } ?? "")
+            row.append(e.billedUSD.map { "\($0)" } ?? "")
+            lines.append(row.map(cell).joined(separator: ","))
         }
         return lines.joined(separator: "\n") + "\n"
     }

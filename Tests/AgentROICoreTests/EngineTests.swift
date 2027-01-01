@@ -360,9 +360,12 @@ private typealias F = Fixture
 
     @Test func settingsFromAnOlderVersionStillOpen() throws {
         var saved = Preferences(); saved.budget = 3_000; saved.requirements[.mcp] = .mandatory; saved.policy.taxRate = Decimal(string: "0.12")!
-        var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as! [String: Any]
-        old["menuBarShowsLimit"] = nil; old["marketEnabled"] = nil
-        let opened = try Preferences.decode(JSONSerialization.data(withJSONObject: old))
-        #expect(opened == saved)
+        saved.hourlyValue = Decimal(string: "1234.56")!; saved.hoursSaved = Decimal(string: "0.1")!; saved.claudeFolder = "/tmp/x"; saved.alertsSeenAt = Date(timeIntervalSince1970: 1_798_000_000)
+        #expect(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(saved)) == saved)
+        // A file from before some settings existed keeps the defaults for those, and every amount stays exact.
+        let old = #"{"budget":3000.55,"policy":{"rate":{"inrPerUSD":93.53,"date":0,"source":"ECB"},"taxRate":0.18,"foreignFeeRate":0.035},"hasOnboarded":true}"#
+        let opened = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
+        #expect(opened.budget == Decimal(string: "3000.55")); #expect(opened.policy.rate?.inrPerUSD == Decimal(string: "93.53")); #expect(opened.policy.foreignFeeRate == Decimal(string: "0.035"))
+        #expect(opened.hasOnboarded && opened.marketEnabled && opened.menuBarShowsLimit); #expect(opened.requirements == Requirement.defaults)
     }
 }

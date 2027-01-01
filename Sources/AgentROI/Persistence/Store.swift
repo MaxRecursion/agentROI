@@ -62,7 +62,7 @@ import SwiftData
 
 /// All reads and writes happen on this actor, away from the interface.
 @ModelActor actor Store {
-    static let folder = URL.applicationSupportDirectory.appending(path: "AgentROI", directoryHint: .isDirectory)
+    static let folder = Isolation.folder ?? URL.applicationSupportDirectory.appending(path: "AgentROI", directoryHint: .isDirectory)
 
     /// SwiftData runs the actor on the thread that created it, so it is created away from the main one.
     static func open() async throws -> Store {

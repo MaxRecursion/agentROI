@@ -3,6 +3,11 @@ import AppKit
 import ServiceManagement
 import UserNotifications
 
+/// Moves everything the app keeps to another folder and another Keychain entry. Tests set it, so they can never reach a real account.
+enum Isolation {
+    static let folder = ProcessInfo.processInfo.environment["AGENTROI_SUPPORT_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
+}
+
 /// Local notifications only. Permission is requested when the person turns alerts on, never at launch.
 @MainActor final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     /// Notifications need a real app bundle; running the bare executable would crash the system API.

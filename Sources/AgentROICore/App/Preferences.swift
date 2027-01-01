@@ -53,10 +53,16 @@ public struct Preferences: Codable, Hashable, Sendable {
     public init() {}
 
     /// Reads settings saved by any version. Anything that version didn't know about keeps its default.
-    public static func decode(_ data: Data) throws -> Preferences {
-        let defaults = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Preferences())) as? [String: Any] ?? [:]
-        let saved = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-        return try JSONDecoder().decode(Preferences.self, from: JSONSerialization.data(withJSONObject: defaults.merging(saved) { $1 }))
+    public init(from decoder: Decoder) throws {
+        self.init()
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) throws { if let found = try saved.decodeIfPresent(T.self, forKey: key) { value = found } }
+        try read(.budget, &budget); try read(.requirements, &requirements); try read(.excludedProviders, &excludedProviders); try read(.policy, &policy)
+        try read(.hoursSaved, &hoursSaved); try read(.hourlyValue, &hourlyValue)
+        try read(.alerts, &alerts); try read(.alertsSeenAt, &alertsSeenAt); try read(.appearance, &appearance); try read(.hasOnboarded, &hasOnboarded)
+        try read(.claudeEnabled, &claudeEnabled); try read(.claudeFolder, &claudeFolder); try read(.codexEnabled, &codexEnabled); try read(.codexPath, &codexPath)
+        try read(.copilotEnabled, &copilotEnabled); try read(.copilotLogin, &copilotLogin); try read(.watchedFolder, &watchedFolder)
+        try read(.marketEnabled, &marketEnabled); try read(.menuBarShowsLimit, &menuBarShowsLimit)
     }
 }
 

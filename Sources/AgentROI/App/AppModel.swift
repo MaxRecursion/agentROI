@@ -90,7 +90,8 @@ struct Notice: Identifiable, Equatable {
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var wake: NSObjectProtocol?
     @ObservationIgnored let notifier = Notifier()
-    @ObservationIgnored private let transport: HTTPTransport = URLSessionTransport()
+    @ObservationIgnored private let transport: HTTPTransport
+    init(transport: HTTPTransport = URLSessionTransport()) { self.transport = transport }
 
     var clock: LocalClock { .india }
     var cost: CostEngine { CostEngine(policy: preferences.policy) }
@@ -128,7 +129,7 @@ struct Notice: Identifiable, Equatable {
             self.store = store
             subscriptions = try await document("subscriptions", from: store) ?? []
             invoices = try await document("invoices", from: store) ?? []
-            preferences = try await store.document("preferences").map(Preferences.decode) ?? Preferences()
+            preferences = try await document("preferences", from: store) ?? Preferences()
             connections = try await document("connections", from: store) ?? [:]
             policy = try await document("schedule", from: store) ?? RefreshPolicy()
             cursors = try await document("cursors", from: store) ?? [:]
@@ -253,8 +254,9 @@ struct Notice: Identifiable, Equatable {
         guard !isDemo, statusLine.status() == .on else { return }
         try? installHelper()
     }
+    static var bundledHelper = Bundle.main.bundleURL.appending(path: "Contents/Helpers/agentroi-statusline")
     private func installHelper() throws {
-        let bundled = Bundle.main.bundleURL.appending(path: "Contents/Helpers/agentroi-statusline"), files = FileManager.default
+        let bundled = Self.bundledHelper, files = FileManager.default
         guard files.fileExists(atPath: bundled.path) else { throw CocoaError(.fileNoSuchFile, userInfo: [NSLocalizedDescriptionKey: "The status line helper is missing from this copy of the app. Build it again with scripts/build-app.sh."]) }
         if files.contentsEqual(atPath: bundled.path, andPath: Self.helper.path) { return }
         try files.createDirectory(at: Self.helper.deletingLastPathComponent(), withIntermediateDirectories: true)
