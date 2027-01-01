@@ -1,0 +1,79 @@
+import AgentROICore
+import AppKit
+import ServiceManagement
+import UserNotifications
+
+/// Local notifications only. Permission is requested when the person turns alerts on, never at launch.
+@MainActor final class Notifier: NSObject, UNUserNotificationCenterDelegate {
+    /// Notifications need a real app bundle; running the bare executable would crash the system API.
+    static let isAvailable = Bundle.main.bundleIdentifier != nil && Bundle.main.bundleURL.pathExtension == "app"
+    var onOpen: ((AlertKind) -> Void)?
+
+    func activate() { if Self.isAvailable { UNUserNotificationCenter.current().delegate = self } }
+
+    func requestPermission() async -> Bool {
+        guard Self.isAvailable else { return false }
+        return (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+    }
+    func isAllowed() async -> Bool {
+        guard Self.isAvailable else { return false }
+        return await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
+    }
+    func send(_ alert: Alert) async {
+        guard Self.isAvailable else { return }
+        let content = UNMutableNotificationContent()
+        content.title = alert.title; content.body = alert.body; content.threadIdentifier = alert.kind.rawValue
+        content.userInfo = ["kind": alert.kind.rawValue]
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: alert.id, content: content, trigger: nil))
+    }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list])
+    }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        let kind = (response.notification.request.content.userInfo["kind"] as? String).flatMap(AlertKind.init(rawValue:))
+        Task { @MainActor in if let kind { self.onOpen?(kind) } }
+        completionHandler()
+    }
+}
+
+enum LoginItem {
+    static var isOn: Bool { SMAppService.mainApp.status == .enabled }
+    /// Registered but switched off by the person in System Settings.
+    static var needsApproval: Bool { SMAppService.mainApp.status == .requiresApproval }
+    static func set(_ on: Bool) throws { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
+    static func openSettings() { SMAppService.openSystemSettingsLoginItems() }
+}
+
+enum Files {
+    /// CSV files changed since the last look, oldest first.
+    static func exports(in folder: URL, after date: Date) -> [(url: URL, modified: Date)] {
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: .skipsHiddenFiles)) ?? []
+        return files.filter { $0.pathExtension.lowercased() == "csv" }.compactMap { url in
+            guard let values = try? url.resourceValues(forKeys: Set(keys)), let modified = values.contentModificationDate, modified > date, (values.fileSize ?? 0) < 200_000_000 else { return nil }
+            return (url, modified)
+        }.sorted { $0.1 < $1.1 }
+    }
+    @MainActor static func chooseFolder(_ prompt: String) -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.showsHiddenFiles = true; panel.prompt = "Choose"; panel.message = prompt
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+    @MainActor static func chooseFile(_ prompt: String) -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true; panel.canChooseDirectories = false; panel.showsHiddenFiles = true; panel.prompt = "Choose"; panel.message = prompt
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+    @MainActor static func save(_ data: Data, suggested name: String) throws -> URL? {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name; panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        try data.write(to: url, options: .atomic)
+        return url
+    }
+}
+
+@MainActor enum SystemSettings {
+    static func openNotifications() { if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { NSWorkspace.shared.open(url) } }
+    static func reveal(_ folder: URL) { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
+}
