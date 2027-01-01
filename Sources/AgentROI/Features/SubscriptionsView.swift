@@ -409,7 +409,7 @@ struct SubscriptionEditor: View {
                     Picker("Plan", selection: $draft.planID) { Text("Not sure").tag(String?.none); ForEach(plans) { Text($0.name).tag(String?.some($0.id)) } }.labelsHidden().frame(maxWidth: 240, alignment: .leading)
                 }
             }
-            FieldRow(label: "Name") { TextField("Name", text: $draft.name, prompt: Text(model.descriptor(draft.provider).name)).textFieldStyle(.roundedBorder).labelsHidden().frame(maxWidth: 240, alignment: .leading) }
+            FieldRow(label: "Name") { TextField("Name", text: $draft.name, prompt: Text(model.descriptor(draft.provider).name)).textFieldStyle(.roundedBorder).named("Name").frame(maxWidth: 240, alignment: .leading) }
             FieldRow(label: "You pay") { amountField }
             if let plan = model.catalog.plan(draft.planID), let price = plan.monthlyPrice, amount != price.money.amount || draft.price.currency != price.money.currency {
                 FieldRow(label: "") { Button("Use the list price, \(price.money.formatted)") { amount = price.money.amount; draft.price.currency = price.money.currency; draft.tax = price.tax; draft.cycle = price.cycle }.buttonStyle(QuietButtonStyle(tint: Ink.blue)) }
@@ -464,7 +464,7 @@ private struct BillEditor: View {
                     NumberField("Plan, with tax", value: $base, prefix: currency.symbol, width: 150)
                     NumberField("Extra usage, with tax", value: $extra, prefix: currency.symbol, width: 150)
                 }
-                FieldRow(label: "Note") { TextField("Note", text: $note, prompt: Text("Optional")).textFieldStyle(.roundedBorder).labelsHidden() }
+                FieldRow(label: "Note") { TextField("Note", text: $note, prompt: Text("Optional")).textFieldStyle(.roundedBorder).named("Note") }
             }
         }
     }

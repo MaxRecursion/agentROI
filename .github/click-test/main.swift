@@ -121,7 +121,8 @@ func brightness() -> Double {
     picture("corner"); let file = pictures.appendingPathComponent("corner.png"); defer { try? FileManager.default.removeItem(at: file) }
     guard let image = (try? Data(contentsOf: file)).flatMap(NSBitmapImageRep.init(data:)), let window = find("Agent ROI", "Window")?.frame else { return -1 }
     let scale = Double(image.pixelsWide) / CGDisplayBounds(display).width
-    return image.colorAt(x: Int((window.maxX - 30) * scale), y: Int((window.maxY - 30) * scale))?.usingColorSpace(.deviceRGB)?.brightnessComponent ?? -1
+    let color = image.colorAt(x: Int((window.maxX - 30) * scale), y: Int((window.maxY - 30) * scale))?.usingColorSpace(.deviceRGB)
+    return color.map { Double($0.brightnessComponent) } ?? -1
 }
 func start(_ arguments: [String]) {
     process = Process(); process.executableURL = app.appendingPathComponent("Contents/MacOS/AgentROI"); process.arguments = arguments

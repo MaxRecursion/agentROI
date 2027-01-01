@@ -261,6 +261,11 @@ struct FlowRow: Layout {
     }
 }
 
+extension View {
+    /// A field without a visible label of its own. Hiding the label alone would also hide it from VoiceOver.
+    func named(_ name: String) -> some View { labelsHidden().accessibilityLabel(name) }
+}
+
 /// A figure you type. It follows each keystroke, or waits until you finish when a half-typed value would do harm.
 struct AmountField: View {
     var label: String
@@ -278,7 +283,7 @@ struct AmountField: View {
     var body: some View {
         HStack(spacing: 4) {
             if let prefix { Text(prefix).font(.figure(13, .medium)).foregroundStyle(Ink.secondary) }
-            TextField(label, text: $text, prompt: Text(prompt)).textFieldStyle(.plain).font(.figure(14, .medium)).labelsHidden().accessibilityLabel(label)
+            TextField(label, text: $text, prompt: Text(prompt)).textFieldStyle(.plain).font(.figure(14, .medium)).named(label)
                 .foregroundStyle(isReadable ? Ink.text : Ink.red).focused($isFocused).onSubmit(commit)
         }
         .padding(.horizontal, 10).padding(.vertical, 7)

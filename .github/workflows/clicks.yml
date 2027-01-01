@@ -4,29 +4,31 @@ on: push
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  sidebar:
-    name: Sidebar
-    runs-on: macos-26
-    timeout-minutes: 5
+  clicks:
+    name: Clicks on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
     steps:
       - uses: actions/checkout@v6
-      - run: bash .github/tour/sidebar.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: sidebar
-          path: tour
-  profile:
-    name: Profile
-    runs-on: macos-26
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v6
-      - run: bash scripts/build-app.sh
-      - run: bash .github/tour/clicks.sh
+          name: ${{ matrix.os }}
+          run-id: 53100549844
+          github-token: ${{ github.token }}
+          path: built
+      - run: |
+          mkdir -p dist && ditto -x -k "built/Agent ROI.zip" dist
+          xcrun swiftc .github/click-test/main.swift -o "$RUNNER_TEMP/click-test"
+          "$RUNNER_TEMP/click-test" "dist/Agent ROI.app" clicks
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: profile
-          path: tour
+          name: clicks-${{ matrix.os }}
+          path: clicks

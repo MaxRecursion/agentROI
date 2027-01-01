@@ -200,8 +200,8 @@ private struct SourceEditor: View {
         EditorFrame(title: "Watch a page", problem: address.isEmpty || url != nil ? nil : "Enter a full address that starts with https://", canSave: url != nil && !title.isEmpty, save: { if let url { model.addSource(title: title, url: url, provider: provider) }; dismiss() }) {
             VStack(alignment: .leading, spacing: Gap.m) {
                 Text("You'll be told when a price on the page changes. Agent ROI won't guess what the new price means, so you confirm it yourself.").font(.note).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
-                FieldRow(label: "Name") { TextField("Name", text: $title, prompt: Text("Example pricing")).textFieldStyle(.roundedBorder).labelsHidden() }
-                FieldRow(label: "Address") { TextField("Address", text: $address, prompt: Text("https://")).textFieldStyle(.roundedBorder).labelsHidden() }
+                FieldRow(label: "Name") { TextField("Name", text: $title, prompt: Text("Example pricing")).textFieldStyle(.roundedBorder).named("Name") }
+                FieldRow(label: "Address") { TextField("Address", text: $address, prompt: Text("https://")).textFieldStyle(.roundedBorder).named("Address") }
                 FieldRow(label: "Provider") { Picker("Provider", selection: $provider) { ForEach(model.catalog.providers) { Text($0.name).tag($0.id) }; Text("Other").tag(ProviderID.other) }.labelsHidden().frame(maxWidth: 220, alignment: .leading) }
             }
         }
@@ -233,14 +233,14 @@ private struct ProviderEditor: View {
     var body: some View {
         EditorFrame(title: "Add a provider", problem: exists ? "\(name) is already in the list." : !address.isEmpty && url == nil ? "Enter a full address that starts with https://" : nil, canSave: !name.isEmpty && !exists && (address.isEmpty || url != nil), save: save) {
             VStack(alignment: .leading, spacing: Gap.m) {
-                FieldRow(label: "Provider") { TextField("Provider", text: $name, prompt: Text("Name")).textFieldStyle(.roundedBorder).labelsHidden() }
-                FieldRow(label: "Plan") { TextField("Plan", text: $plan, prompt: Text("Pro")).textFieldStyle(.roundedBorder).labelsHidden() }
+                FieldRow(label: "Provider") { TextField("Provider", text: $name, prompt: Text("Name")).textFieldStyle(.roundedBorder).named("Provider") }
+                FieldRow(label: "Plan") { TextField("Plan", text: $plan, prompt: Text("Pro")).textFieldStyle(.roundedBorder).named("Plan") }
                 HStack(alignment: .bottom, spacing: Gap.m) {
                     NumberField("Price a month", value: $price, prefix: currency.symbol)
                     SegmentBar(options: Currency.allCases.map { ($0, $0.symbol) }, selection: $currency).padding(.bottom, 2)
                     SegmentBar(options: [(false, "Plus tax"), (true, "Tax included")], selection: $includesTax).padding(.bottom, 2)
                 }
-                FieldRow(label: "Pricing page") { TextField("Pricing page", text: $address, prompt: Text("https://, watched for changes")).textFieldStyle(.roundedBorder).labelsHidden() }
+                FieldRow(label: "Pricing page") { TextField("Pricing page", text: $address, prompt: Text("https://, watched for changes")).textFieldStyle(.roundedBorder).named("Pricing page") }
                 Text("What it can do").font(.note).foregroundStyle(Ink.secondary)
                 FlowRow(spacing: 6) {
                     ForEach(Capability.allCases) { item in
