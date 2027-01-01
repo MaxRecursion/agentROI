@@ -6,20 +6,21 @@ Updated 1 January 2027.
 
 Everything in the brief is written: six screens, menu bar, onboarding, alerts, five usage sources, the comparison engine, price monitoring, icon and build script.
 
-**The app itself has not been built or opened on a Mac yet.** It was written on Linux without Xcode. The engine and the tests do run there.
+The app builds and runs on macOS 26 with Xcode 26 and on macOS 15 with Xcode 16. `.github/workflows/mac.yml` checks both on every push and keeps the built app and pictures of every screen.
 
-## Verified
+## Verified on a real Mac
 
-- 96 tests: repeated imports, missing data, billing boundaries, rolling resets, currency, shared subscriptions, price changes, recommendations and offline use. They include ₹4,300 + ₹654 = ₹4,954, × 12 = ₹59,448, and a fictional ₹3,499 plan saving ₹1,455 a month or ₹17,460 a year.
+- All tests. They cover repeated imports, missing data, billing boundaries, rolling resets, currency, shared subscriptions, price changes, recommendations and offline use, including ₹4,300 + ₹654 = ₹4,954, × 12 = ₹59,448, and a fictional ₹3,499 plan saving ₹1,455 a month or ₹17,460 a year.
+- A whole life with the app, in a temporary home: onboarding, relaunches, Claude usage and limits, CSV imports, a watched folder, the sample account, deleting and erasing. It uses the real database, a real Keychain entry and the real status line helper, and `settings.json` comes back byte for byte.
+
+## Verified on Linux
+
 - Live prices: all 18 official pages and the exchange rate were read on 1 January 2027.
-- Claude Code usage: read from real transcripts. Repeats were folded and a second pass added nothing.
-- Status line: turning it on and off restores `settings.json` byte for byte (temporary home folder).
-- App code: type-checked, clicked through and drawn with a home-made stand-in for SwiftUI and SwiftData. This catches logic and layout mistakes, not differences from Apple's frameworks.
-- Build script: every path run with fake Xcode commands.
+- Claude Code usage from real transcripts. Repeats were folded and a second pass added nothing.
 
 ## Not verified
 
-- Compiling, opening and using the app on macOS. This includes saved data, Keychain, notifications, launch at login, Liquid Glass and how smooth the motion is.
+- Notifications, launch at login, and how smooth the motion is on your own Mac.
 - Copilot with a real token.
 - Codex while signed in. The connection works, but the test machine had no account.
 - Real Cursor and GitHub exports. Cursor doesn't document its CSV columns, so the importer follows third-party descriptions and refuses a file it can't read.
@@ -27,10 +28,9 @@ Everything in the brief is written: six screens, menu bar, onboarding, alerts, f
 
 ## Next
 
-1. Run `bash scripts/build-app.sh --run` and fix anything the compiler reports.
-2. Run the app with `--snapshots <folder>` (see README) and look at each picture.
-3. Connect Claude Code, then compare one day's tokens with `/usage` in Claude Code.
-4. Import a real Cursor CSV. Column names live in `Usage/CSVImport.swift`.
+1. Connect Claude Code, then compare one day's tokens with `/usage` in Claude Code.
+2. Import a real Cursor CSV. Column names live in `Usage/CSVImport.swift`.
+3. Connect Copilot with a read-only token and compare the credits with GitHub's billing page.
 
 ## Where things are
 

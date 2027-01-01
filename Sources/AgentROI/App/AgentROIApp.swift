@@ -8,9 +8,14 @@ import SwiftUI
 
     var body: some Scene {
         Window("Agent ROI", id: "main") {
-            RootView().environment(model).frame(minWidth: 1_060, minHeight: 700)
+            RootView().environment(model).frame(minWidth: 960, minHeight: 600)
         }
-        .defaultSize(width: 1_320, height: 900)
+        .defaultWindowPlacement { _, context in
+            // Fits a small screen instead of hanging over its edges.
+            let screen = context.defaultDisplay.visibleRect
+            let size = CGSize(width: min(1_320, screen.width - 24), height: min(900, screen.height - 24))
+            return WindowPlacement(CGPoint(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2), size: size)
+        }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .commands { AppCommands(model: model) }

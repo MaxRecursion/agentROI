@@ -43,6 +43,8 @@ swift run agentroi-probe live  # reads every official pricing source now
 "dist/Agent ROI.app/Contents/MacOS/AgentROI" --demo                           # opens the sample account
 ```
 
+Every push is built and tested on GitHub's Macs by `.github/workflows/mac.yml`, which also keeps the built app and the pictures for download.
+
 `Sources/AgentROICore` holds everything without an interface: usage, pricing, money and recommendations. `Sources/AgentROI` is the app. To add a provider, describe it in `Domain/Provider.swift`, add its plans to `Pricing/SeedCatalog.swift` and its pricing page to the sources there. You can also add one inside the app, in Market Watch.
 
 See [PROGRESS.md](PROGRESS.md) for what has been verified and what hasn't.

@@ -3,6 +3,12 @@ import AppKit
 import ApplicationServices
 
 let arguments = Array(CommandLine.arguments.dropFirst())
+if arguments.first == "display" {
+    let id = CGMainDisplayID(), modes = (CGDisplayCopyAllDisplayModes(id, nil) as? [CGDisplayMode]) ?? []
+    print("modes", Set(modes.map { "\($0.width)x\($0.height)" }).sorted())
+    if let best = modes.filter({ $0.width <= 1920 && $0.height >= 900 }).max(by: { $0.width * $0.height < $1.width * $1.height }) { print("switch to", best.width, best.height, CGDisplaySetDisplayMode(id, best, nil).rawValue) }
+    exit(0)
+}
 guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: "com.agentroi.app").first else { print("not running"); exit(1) }
 let root = AXUIElementCreateApplication(running.processIdentifier)
 func get(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, name as CFString, &v); return v }
@@ -33,7 +39,14 @@ func find(_ label: String, _ role: String? = nil) -> AXUIElement? {
     return exact ?? near
 }
 func mouse(_ type: CGEventType, _ p: CGPoint) { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(25_000) }
-func click(_ p: CGPoint) { mouse(.mouseMoved, p); mouse(.leftMouseDown, p); mouse(.leftMouseUp, p) }
+func click(_ p: CGPoint, counted: Bool = true) {
+    mouse(.mouseMoved, p); usleep(80_000)
+    for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+        let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)
+        if counted { e?.setIntegerValueField(.mouseEventClickState, value: 1) }
+        e?.post(tap: .cghidEventTap); usleep(90_000)
+    }
+}
 
 switch arguments.first {
 case "trust": print("trusted", AXIsProcessTrusted(), "windows", tops().count)
@@ -43,10 +56,10 @@ case "dump":
         if !l.isEmpty || d < 2 { print(String(repeating: " ", count: min(d, 20)) + text(e, kAXRoleAttribute).replacingOccurrences(of: "AX", with: "") + " \(Int(r.minX)),\(Int(r.minY)) \(Int(r.width))×\(Int(r.height)) " + l.joined(separator: " | ").prefix(150)) }
         return true
     } }
-case "click", "press":
+case "click", "press", "rawclick":
     guard let e = find(arguments[1], arguments.count > 2 ? arguments[2] : nil) else { print("no element \(arguments[1])"); exit(2) }
     let r = frame(e)
-    if arguments[0] == "press" { print("press \(arguments[1]):", AXUIElementPerformAction(e, kAXPressAction as CFString).rawValue) } else { click(CGPoint(x: r.midX, y: r.midY)); print("click \(arguments[1]) at \(Int(r.midX)),\(Int(r.midY))") }
+    if arguments[0] == "press" { print("press \(arguments[1]):", AXUIElementPerformAction(e, kAXPressAction as CFString).rawValue) } else { click(CGPoint(x: r.midX, y: r.midY), counted: arguments[0] == "click"); print("\(arguments[0]) \(arguments[1]) at \(Int(r.midX)),\(Int(r.midY))") }
 case "drag":
     // drag <label> <from share> <to share>: slow enough to see every frame
     guard let e = find(arguments[1], "AXSlider") else { print("no slider"); exit(2) }
@@ -62,6 +75,12 @@ case "key":
 case "menubar":
     guard let bar = get(root, "AXExtrasMenuBar"), let item = children(bar as! AXUIElement).first else { print("no menu bar item"); exit(2) }
     print("menu bar item:", labels(item), AXUIElementPerformAction(item, kAXPressAction as CFString).rawValue)
+case "state": for top in tops() { _ = walk(top) { e, _ in let l = labels(e).joined(); if l.hasPrefix("Replacing ") || l.hasPrefix("You pay ₹") { print("   merger says:", l.components(separatedBy: " with ").last!.prefix(110)); return false }; return true } }
+case "window":
+    let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    print(all.filter { $0[kCGWindowOwnerPID as String] as? pid_t == running.processIdentifier && ($0[kCGWindowLayer as String] as? Int) == 0 }.compactMap { $0[kCGWindowNumber as String] as? Int }.first ?? 0)
+case "size":
+    if let w = tops().first { var s = CGSize(width: Double(arguments[1])!, height: Double(arguments[2])!); AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &s)!); usleep(600_000); print("window is now", frame(w)) }
 case "focus": running.activate(); usleep(300_000)
 default: print("?")
 }
