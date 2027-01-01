@@ -134,7 +134,7 @@ struct AppTests {
         await model.flush(); try? await Task.sleep(for: .milliseconds(120)); await model.flush()
     }
     private func line(_ id: String, _ when: Date, output: Int = 400, session: String = "s1") -> String {
-        #"{"type":"assistant","timestamp":"\#(ISO8601DateFormatter().string(from: when))","sessionId":"\#(session)","requestId":"r-\#(id)","uuid":"\#(UUID().uuidString)","message":{"id":"\#(id)","model":"claude-opus-5-6","content":[{"type":"text","text":"SECRET PROMPT"}],"usage":{"input_tokens":10,"output_tokens":\#(output),"cache_creation_input_tokens":300,"cache_read_input_tokens":1000}}}"# + "\n"
+        #"{"type":"assistant","timestamp":"\#(ISO8601DateFormatter().string(from: when))","sessionId":"\#(session)","requestId":"r-\#(id)","uuid":"\#(UUID().uuidString)","message":{"id":"\#(id)","model":"claude-opus-5","content":[{"type":"text","text":"SECRET PROMPT"}],"usage":{"input_tokens":10,"output_tokens":\#(output),"cache_creation_input_tokens":300,"cache_read_input_tokens":1000}}}"# + "\n"
     }
     private func helper(_ json: String) throws -> String {
         let process = Process(), input = Pipe(), output = Pipe()

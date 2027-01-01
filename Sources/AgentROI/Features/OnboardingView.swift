@@ -78,7 +78,7 @@ struct OnboardingView: View {
                             .onChange(of: part.provider) { part.planID = nil }
                         Picker("Plan", selection: $part.planID) { Text("Plan not sure").tag(String?.none); ForEach(model.catalog.plans.filter { $0.provider == part.provider && !$0.isFree }) { Text($0.name).tag(String?.some($0.id)) } }.labelsHidden().frame(width: 170, alignment: .leading)
                         Spacer(minLength: 0)
-                        AmountField("Amount", value: $part.amount, prefix: "₹").frame(width: 110)
+                        AmountField("Amount for \(model.descriptor(part.provider).name)", value: $part.amount, prefix: "₹").frame(width: 110)
                     }
                 }
                 Button { withAnimation(.settle) { parts.append(Part(provider: .google)) } } label: { Label("Add another", systemImage: "plus") }.buttonStyle(QuietButtonStyle()).frame(maxWidth: .infinity, alignment: .leading)

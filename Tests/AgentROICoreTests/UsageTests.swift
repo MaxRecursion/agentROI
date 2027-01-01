@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import AgentROICore
 
-private func line(_ id: String, output: Int = 100, input: Int = 10, read: Int = 1_000, time: String = "2026-12-19T05:00:00Z", model: String = "claude-opus-5-6", session: String = "s1", content: String = "SECRET PROMPT") -> String {
+private func line(_ id: String, output: Int = 100, input: Int = 10, read: Int = 1_000, time: String = "2026-12-19T05:00:00Z", model: String = "claude-opus-5", session: String = "s1", content: String = "SECRET PROMPT") -> String {
     #"{"type":"assistant","timestamp":"\#(time)","sessionId":"\#(session)","requestId":"r-\#(id)","uuid":"\#(UUID().uuidString)","message":{"id":"\#(id)","model":"\#(model)","content":[{"type":"text","text":"\#(content)"}],"usage":{"input_tokens":\#(input),"output_tokens":\#(output),"cache_creation_input_tokens":300,"cache_read_input_tokens":\#(read),"cache_creation":{"ephemeral_5m_input_tokens":100,"ephemeral_1h_input_tokens":200}}}}"# + "\n"
 }
 
@@ -72,7 +72,7 @@ private func line(_ id: String, output: Int = 100, input: Int = 10, read: Int = 
         let folder = TemporaryFolder()
         folder.write(line("a", content: "SECRET PROMPT") + #"{"type":"user","message":{"role":"user","content":"SECRET PROMPT"}}"# + "\n", to: "p/s1.jsonl")
         let stored = String(decoding: try JSONEncoder().encode(TranscriptScanner(root: folder.url).scan().events), as: UTF8.self)
-        #expect(!stored.contains("SECRET")); #expect(stored.contains("claude-opus-5.6"))
+        #expect(!stored.contains("SECRET")); #expect(stored.contains("claude-opus-5"))
     }
 
     @Test func syntheticAndBrokenLinesAreNotUsage() {
@@ -158,7 +158,7 @@ private func line(_ id: String, output: Int = 100, input: Int = 10, read: Int = 
     }
 
     @Test func absentFieldsAreUnknownNotZero() {
-        #expect(RateLimitCapture.readings(from: Data(#"{"model":{"id":"claude-opus-5-6"}}"#.utf8), now: Fixture.now).isEmpty)
+        #expect(RateLimitCapture.readings(from: Data(#"{"model":{"id":"claude-opus-5"}}"#.utf8), now: Fixture.now).isEmpty)
         #expect(QuotaStatus.resolve([], provider: .anthropic, window: .weekly, now: Fixture.now) == .unknown)
         #expect(QuotaStatus.resolve([], provider: .anthropic, window: .weekly, now: Fixture.now).percent == nil)
     }

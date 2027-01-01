@@ -89,7 +89,7 @@ struct AlternativesView: View {
             HStack(spacing: 3) { Text(title); if order == value { Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)) } }
                 .font(.system(size: 11, weight: order == value ? .semibold : .regular)).foregroundStyle(order == value ? Ink.text : Ink.secondary)
         }
-        .buttonStyle(.plain).help("Sort by \(title.lowercased())")
+        .buttonStyle(.bare).help("Sort by \(title.lowercased())")
     }
 }
 
@@ -137,7 +137,7 @@ private struct PlanRow: View {
             .background(isSelected ? Ink.blue.opacity(0.13) : Ink.text.opacity(isOver ? 0.04 : 0), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { isOver = $0 }
+        .buttonStyle(.bare).onHover { isOver = $0 }
         .accessibilityElement(children: .combine).accessibilityAddTraits(isSelected ? .isSelected : [])
     }
     private var use: String { item.utilisation.map { (item.isPartial ? "≥ " : "") + "\(Int(($0 * 100).rounded()))%" } ?? "Unknown" }
@@ -264,7 +264,7 @@ struct TrialGuide: View {
             Button { withAnimation(.settle) { isOpen.toggle() } } label: {
                 HStack { Label("How to test it in a week", systemImage: "flask").font(.rowTitle).foregroundStyle(Ink.text); Spacer(); Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Ink.tertiary).rotationEffect(.degrees(isOpen ? 90 : 0)) }.contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bare)
             if isOpen {
                 VStack(alignment: .leading, spacing: 9) {
                     ForEach(steps) { step in

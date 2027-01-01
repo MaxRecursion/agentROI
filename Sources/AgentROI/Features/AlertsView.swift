@@ -31,7 +31,7 @@ struct AlertsButton: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bare)
             .popover(isPresented: $isOpen, arrowEdge: .trailing) { AlertList { isOpen = false }.environment(model) }
             .onChange(of: isOpen) { _, open in if !open { model.markAlertsSeen() } }
         }
@@ -48,7 +48,7 @@ struct AlertList: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(model.alerts.prefix(20)) { alert in
-                        Button { model.screen = AppModel.destination(alert.kind); close() } label: { row(alert) }.buttonStyle(.plain)
+                        Button { model.screen = AppModel.destination(alert.kind); close() } label: { row(alert) }.buttonStyle(.bare)
                         if alert.id != model.alerts.prefix(20).last?.id { Hairline() }
                     }
                 }

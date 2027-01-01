@@ -6,17 +6,27 @@ permissions:
   contents: read
 
 jobs:
-  clicks:
-    name: Clicks
+  sidebar:
+    name: Sidebar
+    runs-on: macos-26
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash .github/tour/sidebar.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sidebar
+          path: tour
+  profile:
+    name: Profile
     runs-on: macos-26
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
-      - run: python3 .github/tour/patch.py
       - run: bash scripts/build-app.sh
       - run: bash .github/tour/clicks.sh
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: clicks
+          name: profile
           path: tour

@@ -29,6 +29,20 @@ struct Dock: View {
         #endif
     }
 }
+let side = ProcessInfo.processInfo.environment["SIDE"] ?? ""
+struct Foot: ViewModifier {
+    var on: Bool
+    @ViewBuilder func body(content: Content) -> some View { if on { content.safeAreaInset(edge: .bottom) { Text("Foot").padding() } } else { content } }
+}
+struct Edge: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), side.contains("soft") { content.scrollEdgeEffectStyle(.soft, for: .all) } else if #available(macOS 26.0, *), side.contains("hide") { content.scrollEdgeEffectHidden(true, for: .all) } else { content }
+        #else
+        content
+        #endif
+    }
+}
 struct Bar: View {
     @Environment(Model.self) private var model
     var body: some View {
@@ -40,14 +54,17 @@ struct Bar: View {
                 default: Label("Row \(place.rawValue)", systemImage: "star").tag(place)
                 }
             }
-        }.listStyle(.sidebar)
+        }
+        .listStyle(.sidebar)
+        .modifier(Foot(on: side.contains("inset")))
     }
 }
 struct Root: View {
     @Environment(Model.self) private var model
     var body: some View {
-        NavigationSplitView { Bar() } detail: {
+        NavigationSplitView { Bar().modifier(Edge()) } detail: {
             ScrollView { VStack(alignment: .leading, spacing: 14) {
+                TextField("Hidden name", text: .constant("typed")).labelsHidden().frame(width: 200)
                 Button("Standard") { log("fired Standard") }
                 Button("Plain") { log("fired Plain") }.buttonStyle(.plain)
                 Dock(name: "Bare", glass: false)
@@ -55,7 +72,10 @@ struct Root: View {
                 Dock(name: "Lit", glass: true).modifier(Lit())
                 Text("Place \(model.place.rawValue)")
             }.padding(30).frame(maxWidth: .infinity, alignment: .leading) }
+            .background(side.contains("detail") ? Color(red: 0.95, green: 0.96, blue: 0.97) : .clear)
         }
+        .background(side.contains("behind") ? Color(red: 0.95, green: 0.96, blue: 0.97) : .clear)
+        .preferredColorScheme(side.contains("scheme") ? .light : nil)
     }
 }
 @main struct Control: App {

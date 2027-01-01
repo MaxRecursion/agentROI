@@ -145,7 +145,7 @@ struct CopilotConnect: View {
                 Link("Open GitHub", destination: page).buttonStyle(QuietButtonStyle(tint: Ink.blue)).padding(.leading, 28)
                 step(2, "Under Account permissions, set Plan to Read-only. Leave repository access at Public repositories and everything else off.")
                 step(3, "Generate the token and paste it here.")
-                SecureField("Token", text: $token, prompt: Text("github_pat_…")).textFieldStyle(.roundedBorder).labelsHidden().padding(.leading, 28)
+                SecureField("Token", text: $token, prompt: Text("github_pat_…")).textFieldStyle(.roundedBorder).labelsHidden().accessibilityLabel("GitHub token").padding(.leading, 28)
                 Text("If your employer pays for Copilot, GitHub keeps its usage with them. Use Import report instead.").font(.small).foregroundStyle(Ink.tertiary).fixedSize(horizontal: false, vertical: true)
             }
         }

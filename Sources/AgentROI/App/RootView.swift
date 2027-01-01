@@ -116,7 +116,7 @@ private struct NoticeView: View {
                     Image(systemName: notice.tone == .success ? "checkmark.circle.fill" : notice.tone == .problem ? "exclamationmark.triangle.fill" : "info.circle.fill")
                         .foregroundStyle(notice.tone == .success ? Ink.mint : notice.tone == .problem ? Ink.amber : Ink.blue).symbolEffect(.bounce, value: notice.id)
                     Text(notice.text).font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.text).lineLimit(3)
-                    Button { withAnimation(.snappy) { model.notice = nil } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)) }.buttonStyle(.plain).foregroundStyle(Ink.tertiary).accessibilityLabel("Dismiss")
+                    Button { withAnimation(.snappy) { model.notice = nil } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)) }.buttonStyle(.bareIcon).foregroundStyle(Ink.tertiary).accessibilityLabel("Dismiss")
                 }
                 .padding(.horizontal, 18).padding(.vertical, 12).frame(maxWidth: 560).fixedSize(horizontal: true, vertical: false).floatingGlass(radius: 22)
                 .id(notice.id)

@@ -121,7 +121,7 @@ private struct PlanDock: View {
             .contentShape(Rectangle())
             .fixedSize()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bare)
         .help(evaluation.map { "\($0.plan.name): \($0.verdict.title.lowercased())" } ?? "What you pay today")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -149,7 +149,7 @@ struct WorkloadControl: View {
             TickRow(positions: Self.presets.map { ($0.0 - 0.5) / 1.5 }) {
                 ForEach(Self.presets, id: \.0) { preset in
                     Button(preset.1) { withAnimation(.settle) { model.scale = preset.0 } }
-                        .buttonStyle(.plain).font(.system(size: 11, weight: model.scale == preset.0 ? .semibold : .regular))
+                        .buttonStyle(.bare).font(.system(size: 11, weight: model.scale == preset.0 ? .semibold : .regular))
                         .foregroundStyle(model.scale == preset.0 ? Ink.blue : Ink.secondary)
                 }
             }
@@ -405,7 +405,7 @@ struct RecommendationRow: View {
             }
             .padding(.vertical, Gap.m).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).allowsHitTesting(item.planID != nil).onHover { isOver = $0 }.animation(.touch, value: isOver)
+        .buttonStyle(.bare).allowsHitTesting(item.planID != nil).onHover { isOver = $0 }.animation(.touch, value: isOver)
     }
 }
 

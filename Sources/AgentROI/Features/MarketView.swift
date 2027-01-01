@@ -175,7 +175,7 @@ private struct Sources: View {
                 Text(detail(status, source)).font(.small).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            if source.isCustom { Button { model.removeSource(source) } label: { Image(systemName: "xmark").font(.system(size: 10)) }.buttonStyle(.plain).foregroundStyle(Ink.tertiary).help("Stop watching this page").accessibilityLabel("Stop watching this page") }
+            if source.isCustom { Button { model.removeSource(source) } label: { Image(systemName: "xmark").font(.system(size: 10)) }.buttonStyle(.bareIcon).foregroundStyle(Ink.tertiary).help("Stop watching this page").accessibilityLabel("Stop watching this page") }
         }
         .contextMenu { if source.isCustom { Button("Stop watching") { model.removeSource(source) } } }
     }

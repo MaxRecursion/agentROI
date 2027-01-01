@@ -133,7 +133,7 @@ private struct SubscriptionRow: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bare)
             .accessibilityHint(isOpen ? "Hides the details" : "Shows cost, usage and billing details")
             if isOpen { details(insight, cost).transition(.opacity.combined(with: .offset(y: -6))) }
         }
@@ -299,7 +299,7 @@ private struct Bills: View {
                         Spacer()
                         if bill.additional.amount > 0 { Text("+ \(bill.additional.formatted) extra").font(.figure(12, .medium)).foregroundStyle(Ink.amber) }
                         Text(bill.base.formatted).font(.figure(13, .medium)).foregroundStyle(Ink.text).frame(width: 84, alignment: .trailing)
-                        Button { model.remove(bill) } label: { Image(systemName: "trash").font(.system(size: 11)) }.buttonStyle(.plain).foregroundStyle(Ink.tertiary).help("Delete this bill").accessibilityLabel("Delete this bill")
+                        Button { model.remove(bill) } label: { Image(systemName: "trash").font(.system(size: 11)) }.buttonStyle(.bareIcon).foregroundStyle(Ink.tertiary).help("Delete this bill").accessibilityLabel("Delete the \(model.descriptor(bill.provider).name) bill from \(When.day(bill.date))")
                     }
                     .padding(.vertical, 8)
                 }

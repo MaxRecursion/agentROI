@@ -30,7 +30,7 @@ struct MenuBarView: View {
             if model.isDemo { Tag(text: "Sample data", symbol: nil, color: Ink.blue) }
             Spacer()
             Button { model.syncEverything() } label: { Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .medium)).symbolEffect(.rotate, options: .repeat(.continuous), isActive: !model.busy.isEmpty && !still) }
-                .buttonStyle(.plain).foregroundStyle(Ink.secondary).help("Sync now").accessibilityLabel("Sync now").disabled(model.isDemo)
+                .buttonStyle(.bare).foregroundStyle(Ink.secondary).help("Sync now").accessibilityLabel("Sync now").disabled(model.isDemo)
         }
     }
 
@@ -91,8 +91,8 @@ struct MenuBarView: View {
         HStack {
             Button("Open Agent ROI") { open(.overview) }.buttonStyle(PrimaryButtonStyle())
             Spacer()
-            Button { open(.settings) } label: { Image(systemName: "gearshape") }.buttonStyle(.plain).foregroundStyle(Ink.secondary).help("Settings").accessibilityLabel("Settings")
-            Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }.buttonStyle(.plain).foregroundStyle(Ink.secondary).help("Quit Agent ROI").accessibilityLabel("Quit Agent ROI").padding(.leading, Gap.s)
+            Button { open(.settings) } label: { Image(systemName: "gearshape") }.buttonStyle(.bareIcon).foregroundStyle(Ink.secondary).help("Settings").accessibilityLabel("Settings")
+            Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }.buttonStyle(.bareIcon).foregroundStyle(Ink.secondary).help("Quit Agent ROI").accessibilityLabel("Quit Agent ROI").padding(.leading, Gap.s)
         }
     }
     private func open(_ screen: Screen) {

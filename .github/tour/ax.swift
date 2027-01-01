@@ -53,6 +53,7 @@ case "trust": print("trusted", AXIsProcessTrusted(), "windows", tops().count)
 case "dump":
     for top in tops() { _ = walk(top) { e, d in
         let r = frame(e), l = labels(e)
+        if l.isEmpty, ["AXButton", "AXPopUpButton", "AXSlider", "AXCheckBox", "AXTextField", "AXSwitch", "AXIncrementor"].contains(text(e, kAXRoleAttribute)) { print("NO LABEL", text(e, kAXRoleAttribute), "\(Int(r.minX)),\(Int(r.minY)) \(Int(r.width))×\(Int(r.height))") }
         if !l.isEmpty || d < 2 { print(String(repeating: " ", count: min(d, 20)) + text(e, kAXRoleAttribute).replacingOccurrences(of: "AX", with: "") + " \(Int(r.minX)),\(Int(r.minY)) \(Int(r.width))×\(Int(r.height)) " + l.joined(separator: " | ").prefix(150)) }
         return true
     } }
@@ -91,6 +92,15 @@ case "window":
     print(all.filter { $0[kCGWindowOwnerPID as String] as? pid_t == running.processIdentifier && ($0[kCGWindowLayer as String] as? Int) == 0 }.compactMap { $0[kCGWindowNumber as String] as? Int }.first ?? 0)
 case "size":
     if let w = tops().first { var s = CGSize(width: Double(arguments[1])!, height: Double(arguments[2])!); AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &s)!); usleep(600_000); print("window is now", frame(w)) }
+case "tree":
+    // tree <action>: every element with its actions; performs the first action whose name contains <action>
+    var done = false
+    for top in tops() + children(root) { _ = walk(top) { e, d in
+        var names: CFArray?; AXUIElementCopyActionNames(e, &names); let all = (names as? [String]) ?? []
+        print(String(repeating: " ", count: min(d, 12)) + text(e, kAXRoleAttribute), text(e, kAXSubroleAttribute), labels(e).joined(separator: " | ").prefix(120), all.map { $0.replacingOccurrences(of: "\n", with: " ") })
+        if !done, arguments.count > 1, let hit = all.first(where: { $0.contains(arguments[1]) }) { done = true; print("   perform", hit.prefix(40), AXUIElementPerformAction(e, hit as CFString).rawValue) }
+        return true
+    } }
 case "focus": running.activate(); usleep(300_000)
 default: print("?")
 }

@@ -15,6 +15,22 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
+/// Looks exactly like its label. The system's plain style ignores the mouse inside a floating glass bar, so the app doesn't use it.
+struct BareButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    /// Extra space around a small icon that also counts as the button.
+    var reach: CGFloat = 0
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(reach).contentShape(Rectangle()).padding(-reach)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
+    }
+}
+extension ButtonStyle where Self == BareButtonStyle {
+    static var bare: BareButtonStyle { BareButtonStyle() }
+    static var bareIcon: BareButtonStyle { BareButtonStyle(reach: 7) }
+}
+
 /// A borderless button that shows its edges only when the pointer is over it.
 struct QuietButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
@@ -47,7 +63,7 @@ struct SegmentBar<Value: Hashable>: View {
                         .background { if isOn { Capsule().fill(Ink.raised).shadow(color: .black.opacity(0.16), radius: 3, y: 1).matchedGeometryEffect(id: "on", in: space) } }
                         .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bare)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
@@ -262,7 +278,7 @@ struct AmountField: View {
     var body: some View {
         HStack(spacing: 4) {
             if let prefix { Text(prefix).font(.figure(13, .medium)).foregroundStyle(Ink.secondary) }
-            TextField(label, text: $text, prompt: Text(prompt)).textFieldStyle(.plain).font(.figure(14, .medium)).labelsHidden()
+            TextField(label, text: $text, prompt: Text(prompt)).textFieldStyle(.plain).font(.figure(14, .medium)).labelsHidden().accessibilityLabel(label)
                 .foregroundStyle(isReadable ? Ink.text : Ink.red).focused($isFocused).onSubmit(commit)
         }
         .padding(.horizontal, 10).padding(.vertical, 7)
