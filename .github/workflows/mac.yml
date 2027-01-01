@@ -1,0 +1,47 @@
+name: Mac
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: xcrun swift test
+
+  app:
+    name: App on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Xcode 26 with Liquid Glass, and Xcode 16 without it.
+        os: [macos-26, macos-15]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build
+        run: bash scripts/build-app.sh
+      - name: Draw every screen
+        timeout-minutes: 5
+        run: '"dist/Agent ROI.app/Contents/MacOS/AgentROI" --snapshots "$PWD/screens"'
+      - name: Zip the app
+        run: ditto -c -k --keepParent "dist/Agent ROI.app" "Agent ROI.zip"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ matrix.os }}
+          path: |
+            screens
+            Agent ROI.zip
