@@ -21,14 +21,18 @@ struct UsageView: View {
                 let usage = provider.flatMap { dashboard.byProvider[$0] } ?? dashboard.usage
                 if dashboard.byProvider.count > 1 { filters(dashboard) }
                 DailySection(usage: usage, span: span, measure: $measure, color: provider.map { model.descriptor($0).color } ?? Ink.blue, totalsOnly: provider == .openAI)
-                HStack(alignment: .top, spacing: Gap.l) {
-                    ModelSection(usage: usage).frame(maxWidth: .infinity, alignment: .topLeading).panel()
-                    TokenTypes(tokens: usage.month, totalsOnly: provider == .openAI).frame(width: 340, alignment: .topLeading).panel()
+                Fitted { width in
+                    HStack(alignment: .top, spacing: Gap.l) {
+                        ModelSection(usage: usage).frame(maxWidth: .infinity, alignment: .topLeading).panel()
+                        TokenTypes(tokens: usage.month, totalsOnly: provider == .openAI).frame(width: min(340, width * 0.33), alignment: .topLeading).panel()
+                    }
                 }
                 HeatmapSection(usage: usage, measure: measure)
-                HStack(alignment: .top, spacing: Gap.xl) {
-                    HourGrid(usage: usage).frame(maxWidth: .infinity, alignment: .topLeading)
-                    PeakSection(usage: usage, profile: dashboard.evaluator.profile).frame(width: 380, alignment: .topLeading)
+                Fitted { width in
+                    HStack(alignment: .top, spacing: Gap.xl) {
+                        HourGrid(usage: usage).frame(maxWidth: .infinity, alignment: .topLeading)
+                        PeakSection(usage: usage, profile: dashboard.evaluator.profile).frame(width: min(380, width * 0.38), alignment: .topLeading)
+                    }
                 }
                 LimitHistory()
                 ValueSection(dashboard: dashboard)

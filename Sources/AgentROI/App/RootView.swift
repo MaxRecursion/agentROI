@@ -57,7 +57,7 @@ private struct Sidebar: View {
     var body: some View {
         List(selection: Binding<Screen?>(get: { model.screen }, set: { if let screen = $0 { model.screen = screen } })) {
             ForEach(Screen.allCases) { item in
-                Label(item.title, systemImage: item.symbol).tag(item).badge(item == .market ? recent : 0)
+                Label(item.title, systemImage: item.symbol).badge(item == .market ? recent : 0).tag(item)
             }
         }
         .listStyle(.sidebar)

@@ -102,7 +102,19 @@ struct SectionHeader<Trailing: View>: View {
 extension SectionHeader where Trailing == EmptyView { init(_ title: String, _ detail: String? = nil) { self.init(title, detail) { EmptyView() } } }
 
 /// The common frame of a screen: title, actions, then scrolling content with a steady measure.
+private struct ContentWidth: EnvironmentKey { static let defaultValue: CGFloat = 1_040 }
+extension EnvironmentValues {
+    /// The width a screen's content really has, so columns can fold before they overlap.
+    var contentWidth: CGFloat { get { self[ContentWidth.self] } set { self[ContentWidth.self] = newValue } }
+}
+struct Fitted<Content: View>: View {
+    @Environment(\.contentWidth) private var width
+    @ViewBuilder var content: (CGFloat) -> Content
+    var body: some View { content(width) }
+}
+
 struct ScreenScaffold<Actions: View, Content: View>: View {
+    @State private var width: CGFloat = 1_040
     var title: String
     var subtitle: String?
     var actions: Actions
@@ -128,6 +140,9 @@ struct ScreenScaffold<Actions: View, Content: View>: View {
             .frame(maxWidth: .infinity)
         }
         .scrollContentBackground(.hidden)
+        .environment(\.contentWidth, width)
+        // 16 points stay free for a scroll bar that is always shown.
+        .onGeometryChange(for: CGFloat.self) { min(1_180, $0.size.width - 16) - 2 * Gap.xl } action: { width = $0 }
     }
 }
 
