@@ -54,8 +54,16 @@ struct AlertList: View {
                 }
             }
             .frame(maxHeight: 420)
+            if model.notificationAccess == .notAsked {
+                HStack(spacing: Gap.m) {
+                    Text("Get these as notifications too?").font(.small).foregroundStyle(Ink.secondary)
+                    Spacer(minLength: 0)
+                    Button("Allow") { model.allowNotifications() }.buttonStyle(QuietButtonStyle(tint: Ink.blue))
+                }
+            }
         }
         .padding(Gap.l).frame(width: 360)
+        .task { await model.checkNotificationAccess() }
     }
 
     private func row(_ alert: Alert) -> some View {

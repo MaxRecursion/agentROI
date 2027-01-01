@@ -16,13 +16,24 @@ enum Isolation {
 
     func activate() { if Self.isAvailable { UNUserNotificationCenter.current().delegate = self } }
 
-    func requestPermission() async -> Bool {
-        guard Self.isAvailable else { return false }
-        return (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+    /// macOS asks once. After a no, only System Settings can turn notifications on.
+    enum Access { case allowed, notAsked, off }
+
+    func access() async -> Access {
+        guard Self.isAvailable else { return .off }
+        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        case .authorized, .provisional: return .allowed
+        case .notDetermined: return .notAsked
+        default: return .off
+        }
     }
-    func isAllowed() async -> Bool {
-        guard Self.isAvailable else { return false }
-        return await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
+    /// Asks the first time, and opens System Settings once macOS won't ask again.
+    func allow() async -> Access {
+        switch await access() {
+        case .allowed: return .allowed
+        case .notAsked: _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]); return await access()
+        case .off: SystemSettings.openNotifications(); return .off
+        }
     }
     func send(_ alert: Alert) async {
         guard Self.isAvailable else { return }

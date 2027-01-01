@@ -6,7 +6,7 @@ struct SettingsView: View {
     @State private var confirmsDeletion = false
     @State private var deletes: ProviderID?
     @State private var opensAtLogin = LoginItem.isOn
-    @State private var notificationsBlocked = false
+    @Environment(\.controlActiveState) private var activity
 
     var body: some View {
         ScreenScaffold("Settings", subtitle: model.isDemo ? "You're looking at sample data. Changes here aren't saved." : nil) {
@@ -19,7 +19,7 @@ struct SettingsView: View {
             general
             privacy
         }
-        .task { await checkPermission() }
+        .task(id: activity) { await model.checkNotificationAccess() }
         .confirmationDialog("Delete everything Agent ROI has stored?", isPresented: $confirmsDeletion) {
             Button("Delete everything", role: .destructive) { Task { await model.deleteEverything() } }
         } message: { Text("Removes your subscriptions, bills, usage history, settings and GitHub token from this Mac, and takes the limit tracker out of Claude Code's settings. Claude Code's own files stay as they are. This can't be undone.") }
@@ -48,14 +48,16 @@ struct SettingsView: View {
 
     private var notifications: some View {
         VStack(alignment: .leading, spacing: Gap.m) {
-            SectionHeader("Notifications", notificationsBlocked ? "Notifications are off for Agent ROI in System Settings, so alerts only appear in the sidebar." : "Sent by your Mac. Nothing leaves it.") {
-                if notificationsBlocked { Button("Allow notifications") { Task { _ = await model.notifier.requestPermission(); await checkPermission(); if notificationsBlocked { SystemSettings.openNotifications() } } }.buttonStyle(QuietButtonStyle(tint: Ink.blue)) }
+            SectionHeader("Notifications", notificationDetail) {
+                if let access = model.notificationAccess, access != .allowed {
+                    Button(access == .notAsked ? "Allow notifications" : "Open System Settings") { model.allowNotifications() }.buttonStyle(QuietButtonStyle(tint: Ink.blue))
+                }
             }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: Gap.xl), GridItem(.flexible(), spacing: Gap.xl)], alignment: .leading, spacing: 10) {
                 ForEach(AlertKind.allCases) { kind in
                     SwitchRow(title: kind.title, isOn: Binding(get: { model.preferences.alerts.enabled.contains(kind) }, set: { on in
                         model.edit { if on { $0.alerts.enabled.insert(kind) } else { $0.alerts.enabled.remove(kind) } }
-                        if on { Task { _ = await model.notifier.requestPermission(); await checkPermission() } }
+                        if on, model.notificationAccess == .notAsked { model.allowNotifications() }
                     }))
                 }
             }
@@ -66,7 +68,13 @@ struct SettingsView: View {
             }
         }
     }
-    private func checkPermission() async { let allowed = await model.notifier.isAllowed(); notificationsBlocked = !allowed }
+    private var notificationDetail: String {
+        switch model.notificationAccess {
+        case .notAsked: "Alerts only appear in the sidebar until you allow notifications."
+        case .off: "Notifications are off for Agent ROI in System Settings, so alerts only appear in the sidebar."
+        case .allowed, nil: "Sent by your Mac. Nothing leaves it."
+        }
+    }
 
     private var general: some View {
         VStack(alignment: .leading, spacing: Gap.m) {

@@ -6,10 +6,10 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 if arguments.first == "display" {
     let id = CGMainDisplayID(), modes = (CGDisplayCopyAllDisplayModes(id, nil) as? [CGDisplayMode]) ?? []
     print("modes", Set(modes.map { "\($0.width)x\($0.height)" }).sorted())
-    if let best = modes.filter({ $0.width <= 1920 && $0.height >= 900 }).max(by: { $0.width * $0.height < $1.width * $1.height }) { print("switch to", best.width, best.height, CGDisplaySetDisplayMode(id, best, nil).rawValue) }
+    if let best = modes.filter({ $0.width <= 1920 && $0.height >= 900 }).max(by: { $0.width * $0.height < $1.width * $1.height }) { print("switch to", best.width, best.height, { () -> Int32 in var c: CGDisplayConfigRef?; CGBeginDisplayConfiguration(&c); CGConfigureDisplayWithDisplayMode(c, id, best, nil); return CGCompleteDisplayConfiguration(c, .forSession).rawValue }()) }
     exit(0)
 }
-guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: "com.agentroi.app").first else { print("not running"); exit(1) }
+guard let running = ProcessInfo.processInfo.environment["AX_PID"].flatMap({ Int32($0) }).flatMap({ NSRunningApplication(processIdentifier: $0) }) ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.agentroi.app").first else { print("not running"); exit(1) }
 let root = AXUIElementCreateApplication(running.processIdentifier)
 func get(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, name as CFString, &v); return v }
 func text(_ e: AXUIElement, _ name: String) -> String { (get(e, name).map { "\($0)" } ?? "").replacingOccurrences(of: "\n", with: " ") }
@@ -75,6 +75,14 @@ case "key":
 case "menubar":
     guard let bar = get(root, "AXExtrasMenuBar"), let item = children(bar as! AXUIElement).first else { print("no menu bar item"); exit(2) }
     print("menu bar item:", labels(item), AXUIElementPerformAction(item, kAXPressAction as CFString).rawValue)
+case "handclick":
+    guard let e = find(arguments[1], nil) else { print("no element \(arguments[1])"); exit(2) }
+    let r = frame(e), p = CGPoint(x: r.midX, y: r.midY), source = CGEventSource(stateID: .hidSystemState)
+    for step in 0...8 { CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: p.x - 16 + Double(step) * 2, y: p.y), mouseButton: .left)?.post(tap: .cghidEventTap); usleep(15_000) }
+    for type in [CGEventType.leftMouseDown, .leftMouseUp] { let m = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: p, mouseButton: .left); m?.setIntegerValueField(.mouseEventClickState, value: 1); m?.setIntegerValueField(.mouseEventNumber, value: 4_242); m?.setDoubleValueField(.mouseEventPressure, value: type == .leftMouseDown ? 1 : 0); m?.post(tap: .cghidEventTap); usleep(110_000) }
+    print("handclick \(arguments[1]) at \(Int(p.x)),\(Int(p.y))")
+case "selected":
+    for top in tops() { _ = walk(top) { e, _ in if text(e, kAXRoleAttribute) == "AXRow" { var name = ""; _ = walk(e) { c, _ in if text(c, kAXRoleAttribute) == "AXStaticText" { name = text(c, kAXValueAttribute); return false }; return true }; print("   row", name, "selected", text(e, kAXSelectedAttribute)) }; return true } }
 case "state": for top in tops() { _ = walk(top) { e, _ in let l = labels(e).joined(); if l.hasPrefix("Replacing ") || l.hasPrefix("You pay ₹") { print("   merger says:", l.components(separatedBy: " with ").last!.prefix(110)); return false }; return true } }
 case "window":
     let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []

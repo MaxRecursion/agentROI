@@ -512,12 +512,17 @@ struct Notice: Identifiable, Equatable {
     var unseenAlerts: Int { alerts.filter { $0.at > preferences.alertsSeenAt ?? .distantPast }.count }
     func markAlertsSeen() { edit { $0.alertsSeenAt = Date() } }
 
+    /// Nil until it has been looked up.
+    private(set) var notificationAccess: Notifier.Access?
+    func checkNotificationAccess() async { notificationAccess = await notifier.access() }
+    func allowNotifications() { Task { notificationAccess = await notifier.allow() } }
+
     private func sendAlerts() async {
         guard let dashboard, preferences.hasOnboarded else { return }
         let market = pendingMarket; pendingMarket = []
         let found = AlertRules.evaluate(dashboard, readings: readings, market: market, preferences: preferences.alerts, delivered: delivered)
         guard !found.isEmpty else { return }
-        let allowed = await notifier.isAllowed()
+        let allowed = await notifier.access() == .allowed
         for alert in found.prefix(4) { if allowed { await notifier.send(alert) } }
         delivered.formUnion(found.map(\.id)); save(delivered, as: "delivered")
         withAnimation(.smooth) { alerts = Array((found + alerts).prefix(60)) }
