@@ -1,24 +1,20 @@
 #!/bin/bash
-# Temporary: does the window have focus when it opens, and does a badge hide a row's tag?
+# Temporary: switch off one ingredient at a time and click a plan, then profile the workload slider.
 set -uo pipefail
 ax="$RUNNER_TEMP/ax"; out=$PWD/tour; mkdir -p "$out"
-xcrun swiftc .github/tour/ax.swift -o "$ax" & one=$!
-xcrun swiftc -parse-as-library .github/tour/control.swift -o "$RUNNER_TEMP/control" & two=$!
-ditto -x -k "got/Agent ROI.zip" got/app; wait $one || exit 1; wait $two || exit 1
+xcrun swiftc .github/tour/ax.swift -o "$ax" || exit 1
 "$ax" display
-for rows in badge-last tag-last; do
-  echo "=== control, rows $rows"
-  ROWS=$rows "$RUNNER_TEMP/control" > "$out/control-$rows.log" 2>&1 & pid=$!; export AX_PID=$pid; sleep 2.5
-  "$ax" front; "$ax" selected; "$ax" handclick "Row two"; sleep 0.5; "$ax" selected; screencapture -x "$out/c-$rows.png"; kill $pid; grep fired "$out/control-$rows.log"
-done
-app="$PWD/got/app/Agent ROI.app"; unset AX_PID
+app="$PWD/dist/Agent ROI.app"
 export AGENTROI_SUPPORT_DIR="$RUNNER_TEMP/home/support" CLAUDE_CONFIG_DIR="$RUNNER_TEMP/home/claude"; mkdir -p "$CLAUDE_CONFIG_DIR"
-try() {
-  for name in "Today" "Copilot Pro+" "Sample Plan (fictional), ₹3,499" "Today" "Compare all"; do "$ax" handclick "$name"; sleep 1.2; "$ax" state; done
-  "$ax" front; "$ax" key 18 cmd; sleep 1; "$ax" front; "$ax" handclick "Copilot Pro+"; sleep 1.2; "$ax" state
-}
-echo "=== real app, opened like Finder does"
-open --env AGENTROI_SUPPORT_DIR="$AGENTROI_SUPPORT_DIR" --env CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR" "$app" --args --demo; sleep 5
-"$ax" front; try; screencapture -x "$out/open.png"; pkill -x AgentROI; sleep 1
-echo "=== real app, started from the shell"
-"$app/Contents/MacOS/AgentROI" --demo & sleep 5; "$ax" front; "$ax" focus; "$ax" front; try; pkill -x AgentROI; exit 0
+for trial in none light merger workload glass mask plain help traits match shape fixed; do
+  TRIAL=$trial "$app/Contents/MacOS/AgentROI" --demo > "$out/$trial.log" 2>&1 & pid=$!; sleep 3; "$ax" focus; sleep 0.3
+  "$ax" handclick "Today" > /dev/null; sleep 0.4; "$ax" handclick "Copilot Pro+" > /dev/null; sleep 0.4
+  echo "=== without $trial: fired $(grep -c FIRED "$out/$trial.log") of 2"; [ $trial = none ] && cat "$out/$trial.log"
+  kill $pid; wait $pid 2>/dev/null
+done
+echo "=== slider profile"
+"$app/Contents/MacOS/AgentROI" --demo > /dev/null 2>&1 & pid=$!; sleep 12; "$ax" focus
+sample $pid 4 1 -mayDie -file "$out/slider.txt" > /dev/null 2>&1 & s=$!; sleep 0.4
+"$ax" drag "Workload" 0.33 1.0; "$ax" drag "Workload" 1.0 0.1; "$ax" drag "Workload" 0.1 0.9; wait $s
+top -l 2 -s 1 -pid $pid -stats cpu | tail -1; kill $pid
+sed -n '/Call graph/,/Total number/p' "$out/slider.txt" | head -5; exit 0
