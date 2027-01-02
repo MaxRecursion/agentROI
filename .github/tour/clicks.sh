@@ -1,18 +1,37 @@
 #!/bin/bash
-# Temporary: where the time goes while the picture moves, and the two permissions macOS asks about.
+# Temporary: where exactly does a click have to land?
 set -uo pipefail
-ax="$RUNNER_TEMP/ax"; out=$PWD/tour; mkdir -p "$out"; app="$PWD/dist/Agent ROI.app"
-xcrun swiftc .github/tour/ax.swift -o "$ax" || exit 1
+ax="$RUNNER_TEMP/ax"; out=$PWD/tour; mkdir -p "$out"
+xcrun swiftc -parse-as-library .github/tour/control.swift -o "$RUNNER_TEMP/control" & xcrun swiftc .github/tour/ax.swift -o "$ax" & wait
 "$ax" display
-export AGENTROI_SUPPORT_DIR="$RUNNER_TEMP/home/support" CLAUDE_CONFIG_DIR="$RUNNER_TEMP/home/claude"; mkdir -p "$CLAUDE_CONFIG_DIR"
-"$app/Contents/MacOS/AgentROI" --demo > "$out/app.log" 2>&1 & pid=$!; sleep 10; "$ax" focus
-profile() { sample $pid 6 1 -mayDie -file "$out/$1.txt" > /dev/null 2>&1 & s=$!; }
-echo "=== dragging"; profile slider; for i in 1 2 3 4 5 6; do "$ax" drag Workload 0.05 0.95; "$ax" drag Workload 0.95 0.05; kill -0 $s 2>/dev/null || break; done; wait $s
-"$ax" press Current; sleep 2
-echo "=== merging"; profile merge; for i in 1 2 3 4 5 6; do "$ax" press "Today"; sleep 1.2; "$ax" press "Copilot Pro+"; sleep 1.2; kill -0 $s 2>/dev/null || break; done; wait $s
-echo "=== notifications"; "$ax" key 43 cmd; sleep 2; "$ax" press "Allow notifications"; sleep 3; screencapture -x "$out/notify-asked.png"
-center=$(pgrep -x NotificationCenter | head -1); AX_PID=$center "$ax" tree Allow | head -60; sleep 2; screencapture -x "$out/notify-allowed.png"
-"$ax" dump | grep -iE "notification" | cut -c1-200
-echo "=== open at login"; "$ax" press "Open at login"; sleep 2; "$ax" dump | grep -iE "Open at login|approve|login items" | cut -c1-200; sudo sfltool dumpbtm 2>/dev/null | grep -i -B3 -A9 "agent ROI" | head -30
-"$ax" press "Open at login"; sleep 1; "$ax" dump | grep -iE "Open at login" | cut -c1-200
-kill $pid; exit 0
+"$RUNNER_TEMP/control" > "$out/control.log" 2>&1 & pid=$!; sleep 3; export AX_PID=$pid; "$ax" focus; screencapture -x "$out/control.png"
+echo "=== which buttons hear a click (centre, on the text, at the edge)"
+for row in None Well Material Overlay Shadow Glass Behind; do line="$row:"; for kind in plain bare filled outer hover; do line="$line  $kind"; for place in centre text edge; do
+  before=$(grep -c fired "$out/control.log"); "$ax" handclick "$row $kind" $place > /dev/null; sleep 0.15
+  if [ "$(grep -c fired "$out/control.log")" -gt "$before" ]; then line="$line yes"; else line="$line NO"; fi; done; done; echo "$line"; done
+kill $pid; unset AX_PID
+# How long does each screen take to appear in the smallest window? Anything over two seconds is sampled.
+small() {
+  "$ax" key 18 cmd; sleep 1; "$ax" size 960 600
+  local codes=(19 20 21 23 22 18) names=(Usage Subscriptions Alternatives "Market Watch" Settings "Right now")
+  for i in 0 1 2 3 4 5; do
+    local began=$(perl -MTime::HiRes=time -e 'printf "%.1f", time') shown=no; "$ax" key ${codes[$i]} cmd
+    for try in 1 2 3 4; do sleep 0.4; if timeout_dump | grep -q "Heading .*${names[$i]}"; then shown=yes; break; fi; done
+    if [ $shown = no ]; then sample $pid 3 1 -mayDie -file "$out/$1-slow-$i.txt" > /dev/null 2>&1; timeout_dump | grep -q "Heading .*${names[$i]}" && shown="yes, late"; fi
+    echo "$1 ${names[$i]}: $shown after $(perl -MTime::HiRes=time -e "printf '%.1f', time - $began") s, cpu $(ps -o %cpu= -p $pid)"
+  done
+}
+# A frozen app doesn't answer, so give up after two seconds.
+timeout_dump() { perl -e 'alarm 2; exec @ARGV' "$ax" dump 2>/dev/null; }
+if [ -d built ]; then
+  mkdir -p dist && ditto -x -k "built/Agent ROI.zip" dist
+  export AGENTROI_SUPPORT_DIR="$RUNNER_TEMP/home/support" CLAUDE_CONFIG_DIR="$RUNNER_TEMP/home/claude"; mkdir -p "$CLAUDE_CONFIG_DIR"
+  "dist/Agent ROI.app/Contents/MacOS/AgentROI" --demo > "$out/app.log" 2>&1 & pid=$!; sleep 6; "$ax" focus
+  echo "=== the real app"; for place in centre text edge; do "$ax" press "Sample Plan (fictional), ₹3,499" > /dev/null; sleep 1; "$ax" handclick "Today" $place; sleep 1; "$ax" state; done
+  echo "=== a small window, sample account"; small demo
+  kill $pid; sleep 1
+  "dist/Agent ROI.app/Contents/MacOS/AgentROI" >> "$out/app.log" 2>&1 & pid=$!; sleep 5; "$ax" focus
+  for step in Continue Continue Continue "See the answer"; do "$ax" press "$step" > /dev/null; sleep 0.8; done
+  echo "=== a small window, real account"; small real
+  kill -9 $pid
+fi; exit 0

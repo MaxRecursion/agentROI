@@ -23,12 +23,9 @@ jobs:
           run-id: 53100549844
           github-token: ${{ github.token }}
           path: built
-      - run: |
-          mkdir -p dist && ditto -x -k "built/Agent ROI.zip" dist
-          xcrun swiftc .github/click-test/main.swift -o "$RUNNER_TEMP/click-test"
-          "$RUNNER_TEMP/click-test" "dist/Agent ROI.app" clicks
+      - run: bash .github/tour/clicks.sh
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: clicks-${{ matrix.os }}
-          path: clicks
+          path: tour

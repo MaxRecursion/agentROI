@@ -27,11 +27,11 @@ struct OverviewView: View {
         VStack(alignment: .leading, spacing: Gap.l) {
             AnswerHeader(headline: dashboard.report.headline, budget: dashboard.evaluator.budget, evaluation: dashboard.report.evaluation(dashboard.report.headline.planID))
             if dashboard.spend.monthly > 0 {
-                MergerView(sources: sources(dashboard), target: target).frame(height: 330)
+                ChosenMerger().frame(height: 330)
                 PlanDock(report: dashboard.report)
                 HStack(alignment: .top, spacing: Gap.xl) {
                     WorkloadControl().frame(maxWidth: .infinity)
-                    SelectedPlanFacts(evaluation: model.selectedEvaluation).frame(maxWidth: .infinity, alignment: .topLeading)
+                    SelectedPlanFacts().frame(maxWidth: .infinity, alignment: .topLeading)
                 }
                 .padding(.top, Gap.s)
             } else {
@@ -41,8 +41,14 @@ struct OverviewView: View {
         .padding(.top, Gap.l)
         .pointerLight()
     }
+}
 
-    private func sources(_ dashboard: Dashboard) -> [MergerSource] {
+/// Follows the chosen plan and the workload by itself, so moving the slider redraws the ribbons and not the whole screen.
+private struct ChosenMerger: View {
+    @Environment(AppModel.self) private var model
+    var body: some View { MergerView(sources: sources, target: target) }
+
+    private var sources: [MergerSource] {
         model.subscriptions.filter { $0.isActive && $0.sponsor == .personal }.compactMap { item in
             model.cost.monthly(item).map { MergerSource(id: item.id, name: item.name, color: item.isPlaceholder ? Ink.blue : model.descriptor(item.provider).color, amount: $0.total.double) }
         }.filter { $0.amount > 0 }.sorted { $0.amount > $1.amount }
@@ -136,7 +142,7 @@ struct WorkloadControl: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Workload").font(.rowTitle).foregroundStyle(Ink.text)
                 Spacer()
-                RollingFigure(value: model.scale * 100, format: { "\(Int($0.rounded()))%" }).font(.figure(15)).foregroundStyle(Ink.text)
+                RollingFigure(value: model.scale * 100, widest: "200%", format: { "\(Int($0.rounded()))%" }).font(.figure(15)).foregroundStyle(Ink.text)
                 Text("of your last 30 days").font(.note).foregroundStyle(Ink.secondary)
             }
             Slider(value: Binding(get: { model.scale }, set: { value in
@@ -160,15 +166,14 @@ struct WorkloadControl: View {
 /// How the selected plan copes, and what changes in capability.
 private struct SelectedPlanFacts: View {
     @Environment(AppModel.self) private var model
-    var evaluation: PlanEvaluation?
     var body: some View {
-        if let evaluation {
+        if let evaluation = model.selectedEvaluation {
             VStack(alignment: .leading, spacing: Gap.m) {
                 HStack(spacing: Gap.s) {
                     Image(systemName: evaluation.verdict.symbol).foregroundStyle(evaluation.verdict.color).contentTransition(.symbolEffect(.replace))
                     Text(evaluation.verdict.title).font(.rowTitle).foregroundStyle(Ink.text).contentTransition(.opacity)
                     Spacer()
-                    Text(useText(evaluation)).font(.figure(13, .medium)).foregroundStyle(Ink.secondary).contentTransition(.numericText())
+                    Steady(widest: "At least 1000% of its limit") { Text(useText(evaluation)).contentTransition(.numericText()) }.font(.figure(13, .medium)).foregroundStyle(Ink.secondary)
                 }
                 Meter(share: evaluation.utilisation, color: evaluation.utilisation.map { levelColor($0, base: Ink.blue) } ?? Ink.blue)
                 CapabilityChanges(evaluation: evaluation)

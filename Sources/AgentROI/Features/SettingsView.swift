@@ -62,9 +62,9 @@ struct SettingsView: View {
                 }
             }
             HStack(spacing: Gap.xl) {
-                Stepper(value: model.binding(\.alerts.limitThreshold), in: 50...95, step: 5) { Text("Warn at \(Int(model.preferences.alerts.limitThreshold))% of a limit").font(.system(size: 13)).foregroundStyle(Ink.text) }
-                Stepper(value: model.binding(\.alerts.renewalLeadDays), in: 1...14) { Text("Remind \(Phrase.count(model.preferences.alerts.renewalLeadDays, "day")) before a renewal").font(.system(size: 13)).foregroundStyle(Ink.text) }
-                Stepper(value: model.binding(\.alerts.minimumSaving), in: 50...2_000, step: 50) { Text("Mention savings from \(INRFormat.string(model.preferences.alerts.minimumSaving)) a month").font(.system(size: 13)).foregroundStyle(Ink.text) }
+                Stepper(value: model.binding(\.alerts.limitThreshold), in: 50...95, step: 5) { Text("Warn at \(Int(model.preferences.alerts.limitThreshold))% of a limit").font(.system(size: 13)).foregroundStyle(Ink.text) }.accessibilityLabel("Warn at this percentage of a limit")
+                Stepper(value: model.binding(\.alerts.renewalLeadDays), in: 1...14) { Text("Remind \(Phrase.count(model.preferences.alerts.renewalLeadDays, "day")) before a renewal").font(.system(size: 13)).foregroundStyle(Ink.text) }.accessibilityLabel("Days of notice before a renewal")
+                Stepper(value: model.binding(\.alerts.minimumSaving), in: 50...2_000, step: 50) { Text("Mention savings from \(INRFormat.string(model.preferences.alerts.minimumSaving)) a month").font(.system(size: 13)).foregroundStyle(Ink.text) }.accessibilityLabel("Smallest monthly saving to mention")
                     .accessibilityValue(INRFormat.string(model.preferences.alerts.minimumSaving))
             }
         }

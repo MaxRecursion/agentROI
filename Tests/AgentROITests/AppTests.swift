@@ -92,7 +92,7 @@ struct AppTests {
         let syncing = m; async let scanning: Void = syncing.sync(.claudeUsage)
         await Task.yield(); m.enterDemo(); await scanning; await quiet(m)
         check("a sync in flight stays out of the sample account", m.isDemo && m.eventCount == DemoData.make(now: Date()).events.count, "\(m.eventCount)")
-        check("the sample has alerts of its own", !m.alerts.isEmpty, "")
+        await wait("the sample's own alerts") { !m.alerts.isEmpty }
         m.edit { $0.budget = 1 }; m.setSubscriptions([]); await quiet(m)
         m.exitDemo(); check("leaving the sample never flashes onboarding", !m.needsOnboarding); await wait("reload") { m.isLoaded && m.dashboard != nil }; await quiet(m)
         check("the real account comes back unchanged", m.subscriptions == real && m.preferences.budget != 1 && m.eventCount >= seen, "\(m.subscriptions.count) \(m.eventCount)")

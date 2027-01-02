@@ -78,7 +78,9 @@ case "menubar":
     print("menu bar item:", labels(item), AXUIElementPerformAction(item, kAXPressAction as CFString).rawValue)
 case "handclick":
     guard let e = find(arguments[1], nil) else { print("no element \(arguments[1])"); exit(2) }
-    let r = frame(e), p = CGPoint(x: r.midX, y: r.midY), source = CGEventSource(stateID: .hidSystemState)
+    let r = frame(e), source = CGEventSource(stateID: .hidSystemState)
+    // centre, on the first line of text, or just inside the left edge
+    let p = arguments.count > 2 && arguments[2] == "text" ? CGPoint(x: r.minX + 24, y: r.minY + 14) : arguments.count > 2 && arguments[2] == "edge" ? CGPoint(x: r.minX + 4, y: r.midY) : CGPoint(x: r.midX, y: r.midY)
     for step in 0...8 { CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: p.x - 16 + Double(step) * 2, y: p.y), mouseButton: .left)?.post(tap: .cghidEventTap); usleep(15_000) }
     for type in [CGEventType.leftMouseDown, .leftMouseUp] { let m = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: p, mouseButton: .left); m?.setIntegerValueField(.mouseEventClickState, value: 1); m?.setIntegerValueField(.mouseEventNumber, value: 4_242); m?.setDoubleValueField(.mouseEventPressure, value: type == .leftMouseDown ? 1 : 0); m?.post(tap: .cghidEventTap); usleep(110_000) }
     print("handclick \(arguments[1]) at \(Int(p.x)),\(Int(p.y))")

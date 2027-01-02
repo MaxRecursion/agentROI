@@ -116,12 +116,27 @@ struct BasisTag: View {
     }
 }
 
+/// Something that changes many times a second, in the space of the widest thing it can say.
+/// Without this, every change in width makes the system lay out the whole window again.
+struct Steady<Content: View>: View {
+    var widest: String
+    @ViewBuilder var content: () -> Content
+    var body: some View { Text(widest).hidden().overlay(alignment: .trailing) { content().fixedSize() } }
+}
+
 /// Money or any figure that counts through the values in between, in step with the animation that changes it.
-struct RollingFigure: View, Animatable {
+struct RollingFigure: View {
     var value: Double
+    var widest: String?
     var format: (Double) -> String = { INRFormat.string(Decimal($0).rounded(0)) }
-    var animatableData: Double { get { value } set { value = newValue } }
-    var body: some View { Text(format(value)) }
+    var body: some View { Steady(widest: widest ?? format(value)) { Counting(value: value, format: format) } }
+
+    private struct Counting: View, Animatable {
+        var value: Double
+        var format: (Double) -> String
+        var animatableData: Double { get { value } set { value = newValue } }
+        var body: some View { Text(format(value)) }
+    }
 }
 
 /// Used share of a limit. Unknown is an empty dashed ring.
