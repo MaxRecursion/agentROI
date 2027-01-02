@@ -76,7 +76,8 @@ struct PointerLight: ViewModifier {
 
 extension View {
     func panel(radius: CGFloat = 18, padding: CGFloat = 20) -> some View { modifier(PanelStyle(radius: radius, padding: padding)) }
-    func floatingGlass(radius: CGFloat = 20) -> some View { modifier(GlassStyle(radius: radius)) }
+    /// Behind the content instead of around it, because glass keeps clicks on the exact middle of its height to itself.
+    func floatingGlass(radius: CGFloat = 20) -> some View { background { Color.clear.modifier(GlassStyle(radius: radius)) } }
     func pointerLight() -> some View { modifier(PointerLight()) }
 }
 

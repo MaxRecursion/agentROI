@@ -103,12 +103,12 @@ func picture(_ name: String) {
     failed.append(what); print("✗", what); picture("failed-\(failed.count)"); return false
 }
 /// Clicks a control. Without a more exact expectation, something on the screen has to change.
-func use(_ label: String, _ role: String? = "Button", _ what: String? = nil, until isTrue: (() -> Bool)? = nil) {
+func use(_ label: String, _ role: String? = "Button", _ what: String? = nil, at point: (Node) -> CGPoint = \.middle, until isTrue: (() -> Bool)? = nil) {
     guard let node = reveal(label, role) else { failed.append("find \(label)"); print("✗ \(label): not on the screen"); return }
     // The pointer arrives first, so that what it lights up on the way isn't taken for the answer.
-    move(to: node.middle); wait(0.2)
+    move(to: point(node)); wait(0.2)
     let before = contents()
-    press(at: node.middle)
+    press(at: point(node))
     check("\(label)\(what.map { ": " + $0 } ?? "")") { isTrue?() ?? (contents() != before) }
     wait(0.35)
 }
@@ -187,7 +187,9 @@ for name in ["7 days", "90 days", "30 days", "Claude", "Copilot", "Cursor", "Eve
 
 print("— Subscriptions")
 open("Subscriptions"); everythingIsNamed("Subscriptions"); picture("subscriptions")
-use("Claude Pro, ₹"); picture("subscriptions-open"); use("Claude Pro, ₹")
+use("Claude Pro, ₹"); picture("subscriptions-open")
+// On macOS 15 an open row reports its details as part of itself, so this aims at its first line.
+use("Claude Pro, ₹", "Button", "closes again", at: { CGPoint(x: $0.middle.x, y: $0.frame.minY + 18) })
 use("Add subscription", until: { find("Cancel", "Button") != nil }); everythingIsNamed("Adding a subscription"); use("Cancel", until: { find("Cancel", "Button") == nil })
 use("Add a bill", until: { find("Cancel", "Button") != nil }); everythingIsNamed("Adding a bill"); use("Cancel", until: { find("Cancel", "Button") == nil })
 use("Show all", until: { find("Show fewer", "Button") != nil })

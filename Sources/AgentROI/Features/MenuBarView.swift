@@ -74,15 +74,24 @@ struct MenuBarView: View {
         VStack(spacing: 9) {
             fact("You pay", model.dashboard.map { INRFormat.string($0.spend.monthly) + " a month" } ?? "–")
             if let next = model.dashboard?.spend.renewals.first { fact("Next renewal", "\(next.subscription.name), \(When.day(next.date))") }
-            if let saving = model.dashboard?.potentialSaving, saving.monthly > 0 { fact("You could save", INRFormat.string(saving.monthly) + " a month", Ink.mint) }
-            else if let headline = model.dashboard?.report.headline { fact("Savings", headline.answer == .unproven || headline.answer == .noData ? "Not proven yet" : headline.title) }
+            if let report = model.dashboard?.report { saving(report.headline, model.dashboard?.potentialSaving, plan: report.headline.planID.flatMap { report.evaluation($0)?.plan.name }) }
         }
     }
-    private func fact(_ label: String, _ value: String, _ color: Color = Ink.text) -> some View {
+    /// A saving is green only when the plan behind it holds up against your own work.
+    @ViewBuilder private func saving(_ headline: Headline, _ saving: Savings?, plan: String?) -> some View {
+        if headline.answer == .noData { fact("Savings", "Needs some usage first") }
+        else if let saving, headline.answer != .unproven { fact("You could save", INRFormat.string(saving.monthly) + " a month", Ink.mint) }
+        else if let saving, let plan { fact("You could save", INRFormat.string(saving.monthly) + " a month", note: "if \(plan) passes a trial") }
+        else { fact("Savings", headline.answer == .unproven ? "Not proven yet" : headline.title) }
+    }
+    private func fact(_ label: String, _ value: String, _ color: Color = Ink.text, note: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(label).font(.system(size: 12.5)).foregroundStyle(Ink.secondary)
             Spacer(minLength: Gap.m)
-            Text(value).font(.figure(13)).foregroundStyle(color).multilineTextAlignment(.trailing).lineLimit(2)
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(value).font(.figure(13)).foregroundStyle(color).multilineTextAlignment(.trailing).lineLimit(2)
+                if let note { Text(note).font(.system(size: 11)).foregroundStyle(Ink.secondary) }
+            }
         }
         .accessibilityElement(children: .combine)
     }

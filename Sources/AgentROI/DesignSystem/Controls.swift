@@ -15,7 +15,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Looks exactly like its label. The system's plain style ignores the mouse inside a floating glass bar, so the app doesn't use it.
+/// Looks exactly like its label, and all of it can be clicked, also the space between its parts.
 struct BareButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     /// Extra space around a small icon that also counts as the button.
