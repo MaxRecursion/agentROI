@@ -6,6 +6,7 @@ import SwiftUI
 struct MenuBarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var shown = false
 
@@ -105,6 +106,7 @@ struct MenuBarView: View {
         }
     }
     private func open(_ screen: Screen) {
+        dismiss()
         model.screen = screen
         openWindow(id: "main")
         NSApp.activate()

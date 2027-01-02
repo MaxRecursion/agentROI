@@ -67,7 +67,7 @@ private struct DailySection: View {
         let shown = focus.map { [$0] } ?? days, tokens = shown.reduce(TokenCounts()) { $0 + $1.tokens }
         VStack(alignment: .leading, spacing: Gap.l) {
             HStack(alignment: .top, spacing: Gap.l) {
-                Stat(label: focus.map { LocalClock.india.format($0.date, "EEEE d MMMM") } ?? (days.count < span ? "Last \(Phrase.count(days.count, "day")), since tracking began" : "Last \(span) days"),
+                Stat(label: focus.map { LocalClock.india.format($0.date, "EEEE d MMMM") } ?? period,
                      value: TokenFormat.string(measure.value(tokens)), note: measure == .all ? "tokens, including cache reads" : "tokens, without cache reads", size: 34)
                 Stat(label: "Sessions", value: sessions(shown), size: 34)
                 Stat(label: focus == nil ? "Active days" : "Requests", value: focus.map { "\($0.requests)" } ?? "\(shown.filter(\.isActive).count)", size: 34)
@@ -86,6 +86,8 @@ private struct DailySection: View {
             }
         }
     }
+
+    private var period: String { days.count >= span ? "Last \(span) days" : days.count == 1 ? "First day tracked" : "All \(days.count) days tracked" }
 
     private func sessions(_ days: [UsageAnalytics.Day]) -> String? {
         let count = days.reduce(0) { $0 + $1.sessions }

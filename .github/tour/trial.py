@@ -1,4 +1,4 @@
-"""Temporary, CI only: prints how big the window and its content are right after the first start, and tries ways to close the menu bar panel."""
+"""Temporary, CI only: several ways to keep the title bar at one height from the first moment on."""
 def sub(p, pairs):
     s = open(p).read()
     for a, b in pairs:
@@ -6,35 +6,42 @@ def sub(p, pairs):
     open(p, "w").write(s)
 sub("Sources/AgentROI/DesignSystem/Theme.swift", [("enum Gap {", 'let trial = Set((ProcessInfo.processInfo.environment["TRIAL"] ?? "").split(separator: ",").map(String.init))\nenum Gap {')])
 sub("Sources/AgentROI/App/AgentROIApp.swift", [
-    ("            return WindowPlacement(CGPoint(", '''            print("placement asked: visible \\(screen), size \\(size)"); fflush(stdout)
-            if trial.contains("size") { return WindowPlacement(size: size) }
-            if trial.contains("nothing") { return WindowPlacement() }
-            return WindowPlacement(CGPoint('''),
+    ("            return WindowPlacement(CGPoint(", "            return WindowPlacement(size: CGSize(width: 1000, height: 650))\n            return WindowPlacement(CGPoint("),
     ("        let arguments = CommandLine.arguments\n", '''        let arguments = CommandLine.arguments
-        for delay in [0.0, 0.2, 0.6, 2.0] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+        Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in MainActor.assumeIsolated {
             for w in NSApp.windows where w.identifier?.rawValue.hasPrefix("main") == true {
-                print("at \\(delay): frame \\(w.frame) content \\(w.contentView?.frame.size ?? .zero) layout \\(w.contentLayoutRect) min \\(w.minSize) contentMin \\(w.contentMinSize) toolbar \\(w.toolbar?.items.count ?? -1) \\(w.toolbar?.isVisible ?? false)"); fflush(stdout)
-                if delay == 2, trial.contains("nudge") { let f = w.frame; w.setFrame(f.insetBy(dx: 0, dy: 1), display: false); w.setFrame(f, display: true); print("nudged: content \\(w.contentView?.frame.size ?? .zero) layout \\(w.contentLayoutRect)"); fflush(stdout) }
+                print("window \\(w.frame.size) layout \\(w.contentLayoutRect.size) items \\(w.toolbar?.items.map { $0.itemIdentifier.rawValue.suffix(28) + ($0.isHidden ? " hidden" : "") } ?? ["no toolbar"])"); fflush(stdout)
             }
         } }
 '''),
 ])
 sub("Sources/AgentROI/App/RootView.swift", [
-    (".toolbar(removing: isReady ? nil : .sidebarToggle)", ".toolbar(removing: isReady || trial.contains(\"toggle\") ? nil : .sidebarToggle)"),
+    (".toolbar(removing: isReady ? nil : .sidebarToggle)", ".toolbar(removing: isReady || trial.contains(\"w-toggle\") || trial.contains(\"w-hide\") ? nil : .sidebarToggle)"),
     ("            .background(Ink.window)\n            .animation(", '''            .background { GeometryReader { p in Ink.window.onChange(of: [p.size.width, p.size.height, p.safeAreaInsets.top, p.safeAreaInsets.bottom], initial: true) { _, new in print("root \\(new) ready \\(isReady)"); fflush(stdout) } } }
+            .modifier(ToolbarTrial(isReady: isReady))
             .animation('''),
 ])
-sub("Sources/AgentROI/Features/MenuBarView.swift", [
-    ("    @State private var shown = false\n\n    var body: some View {\n        VStack(alignment: .leading, spacing: Gap.l) {\n            header", "    @State private var shown = false\n    @Environment(\\.dismiss) private var dismiss\n\n    var body: some View {\n        VStack(alignment: .leading, spacing: Gap.l) {\n            header"),
-    ("        model.screen = screen\n        openWindow(id: \"main\")\n", '''        func button(_ view: NSView?) -> NSStatusBarButton? { view as? NSStatusBarButton ?? view?.subviews.lazy.compactMap { button($0) }.first }
-        let found = NSApp.windows.lazy.compactMap { button($0.contentView) }.first
-        print("WINDOWS status button \\(found != nil);", NSApp.windows.map { "\\(type(of: $0)) key \\($0.isKeyWindow) visible \\($0.isVisible)" }); fflush(stdout)
-        if trial.contains("m-dismiss") { dismiss() }
-        if trial.contains("m-order") { NSApp.keyWindow?.orderOut(nil) }
-        if trial.contains("m-close") { NSApp.keyWindow?.close() }
-        if trial.contains("m-click") { found?.performClick(nil) }
-        if trial.contains("m-late") { DispatchQueue.main.async { found?.performClick(nil) } }
-        model.screen = screen
-        openWindow(id: "main")
-'''),
-])
+open("Sources/AgentROI/App/RootView.swift", "a").write('''
+private struct ToolbarTrial: ViewModifier {
+    var isReady: Bool
+    func body(content: Content) -> some View {
+        if trial.contains("w-item") { content.toolbar { if !isReady { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) } } } }
+        else if trial.contains("w-always") { content.toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) } } }
+        else if trial.contains("w-visible") { content.toolbarVisibility(.visible, for: .windowToolbar) }
+        else if trial.contains("w-hide") {
+            content.onChange(of: isReady, initial: true) { _, ready in
+                func apply() { for w in NSApp.windows { for item in w.toolbar?.items ?? [] where item.itemIdentifier.rawValue.localizedCaseInsensitiveContains("toggleSidebar") { item.isHidden = !ready } } }
+                apply(); DispatchQueue.main.async { apply() }; DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { apply() }
+            }
+        } else { plain(content) }
+    }
+    @ViewBuilder private func plain(_ content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), trial.contains("w-plain") { content.toolbar { if !isReady { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }.sharedBackgroundVisibility(.hidden) } } }
+        else { content }
+        #else
+        content
+        #endif
+    }
+}
+''')

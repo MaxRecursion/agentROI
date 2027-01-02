@@ -100,8 +100,29 @@ func picture(_ name: String) {
 @discardableResult func check(_ what: String, within seconds: Double = 3, _ isTrue: () -> Bool) -> Bool {
     let end = Date().addingTimeInterval(seconds)
     repeat { if isTrue() { passed += 1; print("✓", what); return true }; wait(0.1) } while Date() < end
-    failed.append(what); print("✗", what); picture("failed-\(failed.count)"); return false
+    failed.append(what); print("✗", what); picture("failed-\(failed.count)"); explainCrash(); return false
 }
+/// If the app is gone, prints why from the report macOS writes, and stops.
+func explainCrash() {
+    guard process.terminationReason(ifDone: .uncaughtSignal) else { return }
+    print("The app crashed.")
+    let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports"); var text: String?
+    for _ in 0..<40 where text == nil {
+        wait(0.5)
+        let reports = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        text = reports.filter { $0.lastPathComponent.hasPrefix("AgentROI") && $0.pathExtension == "ips" }.max { $0.lastPathComponent < $1.lastPathComponent }.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    }
+    if let text, let body = text.firstIndex(of: "\n"), let report = (try? JSONSerialization.jsonObject(with: Data(text[body...].utf8))) as? [String: Any] {
+        let images = report["usedImages"] as? [[String: Any]] ?? [], threads = report["threads"] as? [[String: Any]] ?? [], faulting = report["faultingThread"] as? Int ?? 0
+        print(report["exception"] ?? "", report["asi"] ?? "")
+        for frame in (report["lastExceptionBacktrace"] as? [[String: Any]] ?? []) + (threads.indices.contains(faulting) ? threads[faulting]["frames"] as? [[String: Any]] ?? [] : []).prefix(60) {
+            let image = (frame["imageIndex"] as? Int).flatMap { images.indices.contains($0) ? images[$0]["name"] as? String : nil } ?? "?"
+            print("  ", image, frame["symbol"] ?? frame["imageOffset"] ?? "?", frame["sourceLine"] ?? "")
+        }
+    }
+    print("\(passed) of \(passed + failed.count) checks passed, then it crashed"); exit(1)
+}
+extension Process { func terminationReason(ifDone reason: TerminationReason) -> Bool { !isRunning && terminationReason == reason } }
 /// Clicks a control. Without a more exact expectation, something on the screen has to change.
 func use(_ label: String, _ role: String? = "Button", _ what: String? = nil, at point: (Node) -> CGPoint = \.middle, until isTrue: (() -> Bool)? = nil) {
     guard let node = reveal(label, role) else { failed.append("find \(label)"); print("✗ \(label): not on the screen"); return }
@@ -166,7 +187,8 @@ everythingIsNamed("Overview"); picture("overview")
 use("Today, ₹", until: { shows("You pay ₹4,954 a month") })
 use("Sample Plan (fictional), ₹", "Button", "saves ₹1,455 a month", until: { shows("with Sample Plan (fictional) at ₹3,499 a month saves ₹1,455 a month") })
 use("Copilot Pro+, ₹", until: { shows("with Copilot Pro+ at") })
-use("ChatGPT Plus, ₹", until: { shows("with ChatGPT Plus at") })
+use("Copilot Pro, ₹", until: { shows("with Copilot Pro at") })
+use("Compare all", "Button", "opens Alternatives while the ribbons still move", until: { find("Alternatives", "Heading") != nil }); open("Overview")
 for (name, scale) in [("Half", "0.5"), ("+25%", "1.25"), ("+50%", "1.5"), ("Double", "2"), ("Current", "1")] { use(name, "Button", "sets the workload", until: { value("Workload", "Slider") == scale }) }
 if let slider = reveal("Workload", "Slider") {
     func at(_ share: Double) -> CGPoint { CGPoint(x: slider.frame.minX + 10 + (slider.frame.width - 20) * share, y: slider.frame.midY) }
@@ -228,7 +250,8 @@ if let close = screen.first(where: { $0.subrole == "AXCloseButton" }) { click(at
 check("the app stays when its window closes") { screen.isEmpty && process.isRunning }
 clickMenuBar(); check("the menu bar panel opens") { find("Open Agent ROI", "Button") != nil }; everythingIsNamed("Menu bar"); picture("menubar")
 use("Open Agent ROI", until: { find("Agent ROI", "Window") != nil && find("Open Agent ROI", "Button") == nil })
-clickMenuBar(); use("Settings", "Button", "opens from the menu bar", until: { find("Settings", "Heading") != nil })
+clickMenuBar(); check("one click opens it again") { find("Open Agent ROI", "Button") != nil }
+use("Settings", "Button", "opens from the menu bar", until: { find("Settings", "Heading") != nil })
 clickMenuBar(); if let power = find("Quit Agent ROI", "Button") { click(at: power.middle) }; check("quits from the menu bar", within: 6) { !process.isRunning }
 
 // MARK: A real account with made-up Claude Code sessions

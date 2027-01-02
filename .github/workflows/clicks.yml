@@ -40,3 +40,34 @@ jobs:
         with:
           name: notify-${{ matrix.os }}
           path: tour
+
+  smooth:
+    name: Smoothness on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26]
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 .github/tour/smooth.py && bash scripts/build-app.sh
+      - run: bash .github/tour/smooth.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: smooth-${{ matrix.os }}
+          path: tour
+
+  crash:
+    name: Crash on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15]
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash scripts/build-app.sh
+      - run: bash .github/tour/crash.sh

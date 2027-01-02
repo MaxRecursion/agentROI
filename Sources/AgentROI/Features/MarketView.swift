@@ -17,10 +17,7 @@ struct MarketView: View {
             .buttonStyle(PrimaryButtonStyle()).disabled(model.busy.contains(.market) || model.isDemo)
         } content: {
             saving
-            HStack(alignment: .top, spacing: Gap.xl) {
-                Discoveries(provider: $provider).frame(maxWidth: .infinity, alignment: .topLeading)
-                PriceHistory().frame(width: 400, alignment: .topLeading)
-            }
+            Findings(provider: $provider)
             Sources(adds: $adds)
         }
         .sheet(item: $adds) { kind in if kind == .provider { ProviderEditor() } else { SourceEditor() } }
@@ -40,6 +37,18 @@ struct MarketView: View {
                 Spacer()
                 Button("See why") { model.selectedPlanID = id; model.screen = .alternatives }.buttonStyle(QuietButtonStyle())
             }
+        }
+    }
+}
+
+/// The news gets most of a small window.
+private struct Findings: View {
+    @Environment(\.contentWidth) private var width
+    @Binding var provider: ProviderID?
+    var body: some View {
+        HStack(alignment: .top, spacing: Gap.xl) {
+            Discoveries(provider: $provider).frame(maxWidth: .infinity, alignment: .topLeading)
+            PriceHistory().frame(width: width < 860 ? 320 : 400, alignment: .topLeading)
         }
     }
 }
@@ -94,13 +103,7 @@ private struct EventRow: View {
         HStack(alignment: .top, spacing: Gap.m) {
             Image(systemName: event.kind.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(event.kind.color).frame(width: 30, height: 30).background(event.kind.color.opacity(0.12), in: Circle())
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(event.kind.title).font(.small).foregroundStyle(Ink.secondary)
-                    Text("·").foregroundStyle(Ink.tertiary)
-                    Text(model.descriptor(event.provider).name).font(.small).foregroundStyle(Ink.secondary)
-                    Text("·").foregroundStyle(Ink.tertiary)
-                    Text(When.day(event.date)).font(.small).foregroundStyle(Ink.secondary)
-                }
+                Text([event.kind.title, model.descriptor(event.provider).name, When.day(event.date)].joined(separator: "  ·  ")).font(.small).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
                 Text(event.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Ink.text).fixedSize(horizontal: false, vertical: true)
                 if !event.detail.isEmpty { Text(event.detail).font(.note).foregroundStyle(Ink.secondary).lineLimit(3).fixedSize(horizontal: false, vertical: true) }
             }
@@ -139,7 +142,7 @@ private struct PriceHistory: View {
             } else { Text("One price recorded so far. A chart appears after it changes.").font(.note).foregroundStyle(Ink.secondary) }
             ForEach(records.reversed().prefix(6)) { record in
                 HStack(spacing: Gap.s) {
-                    Text(When.day(record.observedAt)).font(.note).foregroundStyle(Ink.secondary).frame(width: 86, alignment: .leading)
+                    Text(When.day(record.observedAt)).font(.note).foregroundStyle(Ink.secondary).frame(width: 76, alignment: .leading)
                     Text(record.price.money.formatted + (record.price.cycle == .annual ? " a year" : " a month")).font(.figure(13, .medium)).foregroundStyle(Ink.text)
                     Spacer()
                     Text(method(record.method)).font(.small).foregroundStyle(Ink.tertiary)

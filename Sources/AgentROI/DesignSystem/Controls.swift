@@ -303,7 +303,7 @@ struct AmountField: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 7)
         .background(Ink.well, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(isFocused ? Ink.blue.opacity(0.7) : .clear, lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(isFocused ? Ink.blue.opacity(0.7) : .clear, lineWidth: 1.5).allowsHitTesting(false))
         .onChange(of: text) { if !waits, isReadable { value = AmountText.parse(text) } }
         .onChange(of: isFocused) { if !isFocused { commit() } }
         .onChange(of: value) { if AmountText.parse(text) != value { text = AmountText.string(value) } }

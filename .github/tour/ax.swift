@@ -64,7 +64,7 @@ case "dump":
         return true
     } }
 case "click", "press", "rawclick":
-    guard let e = find(arguments[1], arguments.count > 2 ? arguments[2] : nil) else { print("no element \(arguments[1])"); exit(2) }
+    guard let e = arguments.count > 2 ? find(arguments[1], arguments[2]) : find(arguments[1], "AXButton") ?? find(arguments[1], "AXCheckBox") ?? find(arguments[1]) else { print("no element \(arguments[1])"); exit(2) }
     let r = frame(e)
     if arguments[0] == "press" { print("press \(arguments[1]):", AXUIElementPerformAction(e, kAXPressAction as CFString).rawValue) } else { click(CGPoint(x: r.midX, y: r.midY), counted: arguments[0] == "click"); print("\(arguments[0]) \(arguments[1]) at \(Int(r.midX)),\(Int(r.midY))") }
 case "drag":
@@ -75,6 +75,21 @@ case "drag":
     mouse(.mouseMoved, at(a)); mouse(.leftMouseDown, at(a))
     for i in 0...40 { mouse(.leftMouseDragged, at(a + (b - a) * Double(i) / 40)) }
     mouse(.leftMouseUp, at(b)); print("dragged, slider now", text(e, kAXValueAttribute))
+case "fastdrag":
+    // Like "drag", with as many steps a second as a real mouse sends
+    guard let e = find(arguments[1], "AXSlider") else { print("no slider"); exit(2) }
+    let r = frame(e), a = Double(arguments[2])!, b = Double(arguments[3])!
+    func at(_ t: Double) -> CGPoint { CGPoint(x: r.minX + 10 + (r.width - 20) * t, y: r.midY) }
+    func post(_ type: CGEventType, _ p: CGPoint) { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap) }
+    post(.mouseMoved, at(a)); usleep(30_000); post(.leftMouseDown, at(a))
+    for i in 0...150 { post(.leftMouseDragged, at(a + (b - a) * Double(i) / 150)); usleep(8_000) }
+    post(.leftMouseUp, at(b)); print("dragged, slider now", text(e, kAXValueAttribute))
+case "wheel":
+    // Over the middle of the window, down and up again
+    let w = frame(tops()[0]); CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: w.midX + 60, y: w.midY), mouseButton: .left)?.post(tap: .cghidEventTap); usleep(50_000)
+    for way in [-1, 1] { for _ in 0..<90 { CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(way * 9), wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap); usleep(8_000) } }
+case "resize":
+    if let w = tops().first { var p = CGPoint(x: 20, y: 40), s = CGSize(width: Double(arguments[1])!, height: Double(arguments[2])!); AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, AXValueCreate(.cgPoint, &p)!); AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &s)!) }
 case "type": for c in arguments[1].unicodeScalars { var u = [UniChar(c.value)]; for down in [true, false] { let k = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down); k?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &u); k?.post(tap: .cghidEventTap) }; usleep(20_000) }
 case "key":
     // key <code> [cmd]

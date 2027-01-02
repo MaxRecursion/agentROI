@@ -10,7 +10,7 @@ struct PanelStyle: ViewModifier {
         content
             .padding(padding)
             .background(Ink.surface, in: shape)
-            .overlay(shape.strokeBorder(EdgeLight.gradient(scheme), lineWidth: 1))
+            .overlay(shape.strokeBorder(EdgeLight.gradient(scheme), lineWidth: 1).allowsHitTesting(false))
             .shadow(color: .black.opacity(scheme == .dark ? 0.28 : 0.05), radius: 18, y: 8)
     }
 }
