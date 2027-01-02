@@ -1,0 +1,27 @@
+name: Clicks
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  smooth:
+    name: Smoothness ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: one, os: macos-26, trials: "now n-room now n-room now" }
+          - { name: two, os: xcode-27, trials: "now n-room now n-room now" }
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 .github/tour/trial.py && bash scripts/build-app.sh
+      - run: bash .github/tour/smooth.sh "${{ matrix.trials }}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: smooth-${{ matrix.name }}
+          path: tour
