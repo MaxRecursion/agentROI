@@ -5,7 +5,7 @@ struct OverviewView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if let dashboard = model.dashboard {
-            ScrollView {
+            Page(measure: 1_240) {
                 VStack(alignment: .leading, spacing: Gap.xxl) {
                     hero(dashboard)
                     LiveUsage(dashboard: dashboard)
@@ -14,10 +14,7 @@ struct OverviewView: View {
                         if !dashboard.report.gaps.isEmpty { MissingEvidence(gaps: dashboard.report.gaps).frame(width: 360) }
                     }
                 }
-                .padding(.horizontal, Gap.xl).padding(.bottom, Gap.xxl)
-                .frame(maxWidth: 1_240).frame(maxWidth: .infinity)
             }
-            .scrollContentBackground(.hidden)
         } else {
             ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
         }

@@ -101,7 +101,6 @@ struct SectionHeader<Trailing: View>: View {
 }
 extension SectionHeader where Trailing == EmptyView { init(_ title: String, _ detail: String? = nil) { self.init(title, detail) { EmptyView() } } }
 
-/// The common frame of a screen: title, actions, then scrolling content with a steady measure.
 private struct ContentWidth: EnvironmentKey { static let defaultValue: CGFloat = 1_040 }
 extension EnvironmentValues {
     /// The width a screen's content really has, so columns can fold before they overlap.
@@ -113,8 +112,27 @@ struct Fitted<Content: View>: View {
     var body: some View { content(width) }
 }
 
+/// The scrolling page every screen sits on. It takes the space it is given before anything inside is measured,
+/// so columns can fold in time, and nothing inside can push the window around or make it lay itself out again.
+struct Page<Content: View>: View {
+    var measure: CGFloat
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                content().padding(.horizontal, Gap.xl).padding(.bottom, Gap.xxl)
+                    .frame(maxWidth: measure, alignment: .leading).frame(maxWidth: .infinity)
+            }
+            .scrollContentBackground(.hidden)
+            // 16 points stay free for a scroll bar that is always shown.
+            .environment(\.contentWidth, max(0, min(measure, proxy.size.width - 16) - 2 * Gap.xl))
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+    }
+}
+
+/// The common frame of a screen: title, actions, then scrolling content with a steady measure.
 struct ScreenScaffold<Actions: View, Content: View>: View {
-    @State private var width: CGFloat = 1_040
     var title: String
     var subtitle: String?
     var actions: Actions
@@ -123,7 +141,7 @@ struct ScreenScaffold<Actions: View, Content: View>: View {
         self.title = title; self.subtitle = subtitle; self.actions = actions(); self.content = content()
     }
     var body: some View {
-        ScrollView {
+        Page(measure: 1_180) {
             VStack(alignment: .leading, spacing: Gap.xl) {
                 HStack(alignment: .firstTextBaseline, spacing: Gap.m) {
                     VStack(alignment: .leading, spacing: 5) {
@@ -135,14 +153,8 @@ struct ScreenScaffold<Actions: View, Content: View>: View {
                 }
                 content
             }
-            .padding(.horizontal, Gap.xl).padding(.top, Gap.l).padding(.bottom, Gap.xxl)
-            .frame(maxWidth: 1_180, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .padding(.top, Gap.l)
         }
-        .scrollContentBackground(.hidden)
-        .environment(\.contentWidth, width)
-        // 16 points stay free for a scroll bar that is always shown.
-        .onGeometryChange(for: CGFloat.self) { min(1_180, $0.size.width - 16) - 2 * Gap.xl } action: { width = $0 }
     }
 }
 

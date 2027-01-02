@@ -76,6 +76,11 @@ case "key":
 case "menubar":
     guard let bar = get(root, "AXExtrasMenuBar"), let item = children(bar as! AXUIElement).first else { print("no menu bar item"); exit(2) }
     print("menu bar item:", labels(item), AXUIElementPerformAction(item, kAXPressAction as CFString).rawValue)
+case "menuclick":
+    guard let bar = get(root, "AXExtrasMenuBar"), let item = children(bar as! AXUIElement).first else { print("no menu bar item"); exit(2) }
+    let r = frame(item); click(CGPoint(x: r.midX, y: r.midY)); print("clicked the menu bar item")
+case "has":
+    print(find(arguments[1], "AXButton") == nil ? "no" : "yes")
 case "handclick":
     guard let e = find(arguments[1], nil) else { print("no element \(arguments[1])"); exit(2) }
     let r = frame(e), source = CGEventSource(stateID: .hidSystemState)
