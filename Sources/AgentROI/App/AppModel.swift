@@ -597,7 +597,7 @@ struct Notice: Identifiable, Equatable {
         do { try statusLine.uninstall() } catch { show(error.localizedDescription, .problem); return }
         account += 1
         Keychain.delete(Keychain.copilotToken)
-        try? LoginItem.set(false)
+        _ = try? await LoginItem.set(false)
         await flush()
         do { try await store?.deleteEverything() } catch { show(error.localizedDescription, .problem); return }
         for file in [limitLog.url, Self.helper.deletingLastPathComponent()] { try? FileManager.default.removeItem(at: file) }

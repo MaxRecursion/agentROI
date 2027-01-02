@@ -183,6 +183,7 @@ if let best = (CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode])?.
 print("— Overview")
 start(["--demo"])
 check("the window fits the screen") { find("Agent ROI", "Window").map { CGDisplayBounds(display).contains($0.frame) } ?? false }
+check("the foot of the sidebar fits the window") { find("Use my own data", "Button").map { $0.window.maxY - $0.frame.maxY >= 16 } ?? false }
 everythingIsNamed("Overview"); picture("overview")
 use("Today, ₹", until: { shows("You pay ₹4,954 a month") })
 use("Sample Plan (fictional), ₹", "Button", "saves ₹1,455 a month", until: { shows("with Sample Plan (fictional) at ₹3,499 a month saves ₹1,455 a month") })

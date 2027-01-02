@@ -52,12 +52,16 @@ enum Isolation {
     }
 }
 
+/// Another process keeps the login items and can take a moment to answer, so the main thread never waits for it.
 enum LoginItem {
-    static var isOn: Bool { SMAppService.mainApp.status == .enabled }
-    /// Registered but switched off by the person in System Settings.
-    static var needsApproval: Bool { SMAppService.mainApp.status == .requiresApproval }
-    static func set(_ on: Bool) throws { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
+    /// `needsApproval` is registered, but switched off by the person in System Settings.
+    enum State: Sendable { case off, on, needsApproval }
+    static func state() async -> State { await Task.detached { read() }.value }
+    static func set(_ on: Bool) async throws -> State { try await Task.detached { try write(on); return read() }.value }
     static func openSettings() { SMAppService.openSystemSettingsLoginItems() }
+
+    private static func read() -> State { switch SMAppService.mainApp.status { case .enabled: .on; case .requiresApproval: .needsApproval; default: .off } }
+    private static func write(_ on: Bool) throws { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
 }
 
 enum Files {

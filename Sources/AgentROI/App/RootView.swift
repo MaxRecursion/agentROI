@@ -74,6 +74,8 @@ private struct Sidebar: View {
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom) { VStack(alignment: .leading, spacing: Gap.m) { AlertsButton(); status }.padding(Gap.m) }
+        // The list with its foot would otherwise ask for more height than a small window has, and the foot is cut off.
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
     }
     /// Changes found in the last week.
     private var recent: Int { model.catalog.events.filter { $0.kind != .news && $0.detectedAt > Date().addingTimeInterval(-7 * 86_400) }.count }

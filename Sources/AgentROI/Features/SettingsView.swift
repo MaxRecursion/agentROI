@@ -5,7 +5,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmsDeletion = false
     @State private var deletes: ProviderID?
-    @State private var opensAtLogin = LoginItem.isOn
+    @State private var login = LoginItem.State.off
     @Environment(\.controlActiveState) private var activity
 
     var body: some View {
@@ -19,7 +19,7 @@ struct SettingsView: View {
             general
             privacy
         }
-        .task(id: activity) { await model.checkNotificationAccess() }
+        .task(id: activity) { login = await LoginItem.state(); await model.checkNotificationAccess() }
         .confirmationDialog("Delete everything Agent ROI has stored?", isPresented: $confirmsDeletion) {
             Button("Delete everything", role: .destructive) { Task { await model.deleteEverything() } }
         } message: { Text("Removes your subscriptions, bills, usage history, settings and GitHub token from this Mac, and takes the limit tracker out of Claude Code's settings. Claude Code's own files stay as they are. This can't be undone.") }
@@ -83,9 +83,11 @@ struct SettingsView: View {
             HStack { Text("Appearance").font(.system(size: 13)).foregroundStyle(Ink.text); Spacer(); SegmentBar(options: [(Preferences.Appearance.system, "Match system"), (.light, "Light"), (.dark, "Dark")], selection: model.binding(\.appearance)) }
             SwitchRow(title: "Show Claude's tightest limit in the menu bar", isOn: model.binding(\.menuBarShowsLimit))
             SwitchRow(title: "Check prices and exchange rates automatically", detail: "Prices weekly, exchange rate daily. Only public pages are read, and nothing about you is sent.", isOn: model.binding(\.marketEnabled))
-            SwitchRow(title: "Open at login", detail: LoginItem.needsApproval ? "Waiting for your approval in System Settings." : "Starts quietly in the menu bar.", isOn: Binding(get: { opensAtLogin }, set: { on in
-                do { try LoginItem.set(on); if LoginItem.needsApproval { LoginItem.openSettings() } } catch { model.show(error.localizedDescription, .problem) }
-                opensAtLogin = LoginItem.isOn
+            SwitchRow(title: "Open at login", detail: login == .needsApproval ? "Waiting for your approval in System Settings." : "Starts quietly in the menu bar.", isOn: Binding(get: { login == .on }, set: { on in
+                login = on ? .on : .off
+                Task {
+                    do { login = try await LoginItem.set(on); if login == .needsApproval { LoginItem.openSettings() } } catch { model.show(error.localizedDescription, .problem); login = await LoginItem.state() }
+                }
             }))
         }
     }

@@ -30,8 +30,8 @@ echo "=== a limit at 93%"
 settings=~/.claude/settings.json; cat $settings | head -12
 command=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.claude/settings.json')))['statusLine']['command'])"); now=$(date +%s)
 echo "{\"rate_limits\":{\"five_hour\":{\"used_percentage\":93,\"resets_at\":$((now+5000))},\"seven_day\":{\"used_percentage\":41,\"resets_at\":$((now+200000))}}}" | sh -c "$command"
-"$ax" key 15 cmd; for i in 1 2 3 4 5 6 7 8; do sleep 5; says "new alert" 1 | grep . && break; done; sleep 1; shot notify-3-banner
-[ -n "$center" ] && { AX_PID=$center "$ax" tree "Nothing" | grep -i "roi\|limit" | cut -c1-260 | head; }
+AX_PID=$center "$ax" tree Close | grep -A1 perform | head -2; sleep 1.5; "$ax" key 15 cmd
+for i in $(seq 1 60); do AX_PID=$center "$ax" tree Nothing | grep -a "NotificationCenter" | grep -ai "claude\|limit" | cut -c1-260 | grep . && break; sleep 0.25; done; shot notify-3-banner; says "new alert" 1
 # Pressing the banner should bring the app to the front on the right screen
 "$ax" key 13 cmd; sleep 1
 [ -n "$center" ] && { AX_PID=$center "$ax" banner "limit" | head -3; sleep 2.5; "$ax" front; says "Heading" 3; shot notify-3-pressed; "$ax" key 43 cmd; sleep 1; }

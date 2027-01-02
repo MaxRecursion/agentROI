@@ -117,6 +117,7 @@ private struct EventRow: View {
 /// Every price this Mac has recorded for a plan, with where it was read.
 private struct PriceHistory: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.contentWidth) private var width
     @State private var planID: String?
     private var plans: [Plan] { model.catalog.plans.filter { plan in !plan.isFree && model.catalog.history.contains { $0.planID == plan.id } } }
     var body: some View {
@@ -125,7 +126,7 @@ private struct PriceHistory: View {
         let main = records.last.map { last in records.filter { $0.price.money.currency == last.price.money.currency && $0.price.cycle == last.price.cycle } } ?? []
         VStack(alignment: .leading, spacing: Gap.m) {
             SectionHeader("Price history") {
-                Picker("Plan", selection: Binding(get: { id }, set: { planID = $0 })) { ForEach(plans) { Text($0.name).tag(String?.some($0.id)) } }.labelsHidden().frame(width: 180, alignment: .trailing)
+                Picker("Plan", selection: Binding(get: { id }, set: { planID = $0 })) { ForEach(plans) { Text($0.name).tag(String?.some($0.id)) } }.labelsHidden().frame(width: width < 860 ? 140 : 180, alignment: .trailing)
             }
             if main.count > 1 {
                 Chart {
@@ -143,7 +144,7 @@ private struct PriceHistory: View {
             ForEach(records.reversed().prefix(6)) { record in
                 HStack(spacing: Gap.s) {
                     Text(When.day(record.observedAt)).font(.note).foregroundStyle(Ink.secondary).frame(width: 76, alignment: .leading)
-                    Text(record.price.money.formatted + (record.price.cycle == .annual ? " a year" : " a month")).font(.figure(13, .medium)).foregroundStyle(Ink.text)
+                    Text(record.price.money.formatted + (record.price.cycle == .annual ? " a year" : " a month")).font(.figure(13, .medium)).foregroundStyle(Ink.text).fixedSize()
                     Spacer()
                     Text(method(record.method)).font(.small).foregroundStyle(Ink.tertiary)
                     if let url = record.source { Link(destination: url) { Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .semibold)) }.foregroundStyle(Ink.blue).help(url.absoluteString).accessibilityLabel("Open the source") }
@@ -152,7 +153,7 @@ private struct PriceHistory: View {
         }
         .panel()
     }
-    private func method(_ method: PriceRecord.Method) -> String { switch method { case .bundled: "came with the app"; case .live: "read live"; case .manual: "entered by you" } }
+    private func method(_ method: PriceRecord.Method) -> String { switch method { case .bundled: "built in"; case .live: "read live"; case .manual: "entered by you" } }
 }
 
 private struct Sources: View {

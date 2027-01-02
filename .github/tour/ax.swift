@@ -84,6 +84,13 @@ case "fastdrag":
     post(.mouseMoved, at(a)); usleep(30_000); post(.leftMouseDown, at(a))
     for i in 0...150 { post(.leftMouseDragged, at(a + (b - a) * Double(i) / 150)); usleep(8_000) }
     post(.leftMouseUp, at(b)); print("dragged, slider now", text(e, kAXValueAttribute))
+case "slide":
+    // slide <x0> <x1> <y> <seconds>: a drag to and fro that asks the app nothing, so only the drag itself is measured
+    let n = arguments.dropFirst().compactMap(Double.init)
+    func send(_ type: CGEventType, _ x: Double) { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: n[2]), mouseButton: .left)?.post(tap: .cghidEventTap) }
+    send(.mouseMoved, n[0]); usleep(60_000); send(.leftMouseDown, n[0])
+    let begun = Date(); while -begun.timeIntervalSinceNow < n[3] { let t = -begun.timeIntervalSinceNow.truncatingRemainder(dividingBy: 4) / 2; send(.leftMouseDragged, n[0] + (n[1] - n[0]) * (t < 1 ? t : 2 - t)); usleep(8_000) }
+    send(.leftMouseUp, n[0])
 case "wheel":
     // Over the middle of the window, down and up again
     let w = frame(tops()[0]); CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: w.midX + 60, y: w.midY), mouseButton: .left)?.post(tap: .cghidEventTap); usleep(50_000)

@@ -6,53 +6,22 @@ permissions:
   contents: read
 
 jobs:
-  frames:
-    name: Trial on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, macos-15]
-    steps:
-      - uses: actions/checkout@v6
-      - run: python3 .github/tour/trial.py && bash scripts/build-app.sh
-      - run: bash .github/tour/trial.sh
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: trial-${{ matrix.os }}
-          path: tour
-
-  notify:
-    name: Notifications on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26]
-    steps:
-      - uses: actions/checkout@v6
-      - run: bash .github/tour/notify.sh
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: notify-${{ matrix.os }}
-          path: tour
-
   hunt:
-    name: Hunt ${{ matrix.trial }}
-    runs-on: macos-15
-    timeout-minutes: 10
+    name: Hunt ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        trial: [s-now, s-geo]
+        include:
+          - { name: one, os: macos-15, trials: now blind t-none views }
+          - { name: two, os: macos-15, trials: sizing m-still c-still d-host }
+          - { name: three, os: macos-15, trials: "now,big t-fade sizing,big m-still,c-still,t-none" }
+          - { name: four, os: macos-26, trials: "now sizing now,big" }
     steps:
       - uses: actions/checkout@v6
-      - run: python3 .github/tour/trial.py && bash scripts/build-app.sh
-      - run: bash .github/tour/hunt.sh "${{ matrix.trial }}"
+      - run: python3 .github/tour/hunt.py && bash scripts/build-app.sh
+      - run: bash .github/tour/hunt.sh ${{ matrix.trials }}
 
   smooth:
     name: Smoothness on ${{ matrix.os }}
@@ -70,4 +39,21 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: smooth-${{ matrix.os }}
+          path: tour
+
+  notify:
+    name: Notifications on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26]
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash .github/tour/notify.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: notify-${{ matrix.os }}
           path: tour

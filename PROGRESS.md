@@ -13,7 +13,7 @@ The app builds and runs on macOS 27 with Xcode 27, macOS 26 with Xcode 26 and ma
 ## Verified on a real Mac
 
 - All tests. They cover repeated imports, missing data, billing boundaries, rolling resets, currency, shared subscriptions, price changes, recommendations and offline use, including ₹4,300 + ₹654 = ₹4,954, × 12 = ₹59,448, and a fictional ₹3,499 plan saving ₹1,455 a month or ₹17,460 a year.
-- Every screen, used with a real mouse and keyboard by `.github/click-test`: plan picker, workload slider, filters, sorting, sheets, settings, menu bar, first start, Claude usage and limits, live price check, undo and a small window.
+- Every screen, used with a real mouse and keyboard by `.github/click-test` on all three versions: plan picker, workload slider, filters, sorting, sheets, settings, menu bar, first start, Claude usage and limits, live price check, undo and a small window.
 - The setup script, both for a first install and for an update while the app is open.
 - A whole life with the app, in a temporary home: onboarding, relaunches, Claude usage and limits, CSV imports, a watched folder, the sample account, deleting and erasing. It uses the real database, a real Keychain entry and the real status line helper, and `settings.json` comes back byte for byte.
 

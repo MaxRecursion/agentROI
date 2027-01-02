@@ -24,3 +24,14 @@ sub("Sources/AgentROI/App/AgentROIApp.swift", [
 '''),
     ("        let arguments = CommandLine.arguments\n", "        let arguments = CommandLine.arguments\n        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { FrameLog.shared.start() }\n"),
 ])
+sub("Sources/AgentROI/DesignSystem/Theme.swift", [("enum Gap {", 'let trial = Set((ProcessInfo.processInfo.environment["TRIAL"] ?? "").split(separator: ",").map(String.init))\nenum Gap {')])
+sub("Sources/AgentROI/Features/OverviewView.swift", [
+    ("withAnimation(.interactiveSpring(duration: 0.3)) { model.scale = snapped }", "if trial.contains(\"n-anim\") { model.scale = snapped } else { withAnimation(.interactiveSpring(duration: 0.3)) { model.scale = snapped } }"),
+    ("                ChosenMerger().frame(height: 330)", "                if trial.contains(\"n-merger\") { Color.clear.frame(height: 330) } else { ChosenMerger().frame(height: 330) }"),
+])
+sub("Sources/AgentROI/Features/AlternativesView.swift", [
+    ("            ReplayChart(replay: dashboard.evaluator.replay(evaluation.plan, scale: model.scale))\n", "            if !trial.contains(\"n-chart\") { ReplayChart(replay: dashboard.evaluator.replay(evaluation.plan, scale: model.scale)) }\n"),
+    ("                if let selected {\n", "                if let selected, !trial.contains(\"n-detail\") {\n"),
+    ("ForEach(rows) { row in", "ForEach(trial.contains(\"n-rows\") ? Array(rows.prefix(3)) : rows) { row in"),
+    ("let all = model.scale == 1 ?", "let all = model.scale == 1 || trial.contains(\"n-eval\") ?"),
+])
