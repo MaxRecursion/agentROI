@@ -126,13 +126,16 @@ private struct SourceLabels: View, Equatable {
     var heights: [CGFloat]
     var width: CGFloat
     var body: some View {
-        ForEach(Array(sources.enumerated()), id: \.element.id) { index, source in
-            if index < heights.count {
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text(source.name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text).lineLimit(1)
-                    Text(rupees(amounts[index])).font(.figure(12, .medium)).foregroundStyle(Ink.secondary)
+        // Without a stack of its own, a view that is compared before it is redrawn puts its parts under each other.
+        ZStack {
+            ForEach(Array(sources.enumerated()), id: \.element.id) { index, source in
+                if index < heights.count {
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(source.name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text).lineLimit(1)
+                        Text(rupees(amounts[index])).font(.figure(12, .medium)).foregroundStyle(Ink.secondary)
+                    }
+                    .frame(width: width, alignment: .trailing).position(x: width / 2, y: heights[index])
                 }
-                .frame(width: width, alignment: .trailing).position(x: width / 2, y: heights[index])
             }
         }
     }

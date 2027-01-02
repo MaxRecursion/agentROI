@@ -121,7 +121,7 @@ struct BasisTag: View {
 struct Steady<Content: View>: View {
     var widest: String
     @ViewBuilder var content: () -> Content
-    var body: some View { Text(widest).hidden().overlay(alignment: .trailing) { content().fixedSize() } }
+    var body: some View { Text(widest).lineLimit(1).hidden().overlay(alignment: .trailing) { content().fixedSize() } }
 }
 
 /// Money or any figure that counts through the values in between, in step with the animation that changes it.

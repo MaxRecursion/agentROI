@@ -196,7 +196,7 @@ private struct SelectedPlanFacts: View {
             VStack(alignment: .leading, spacing: Gap.m) {
                 HStack(spacing: Gap.s) {
                     Image(systemName: evaluation.verdict.symbol).foregroundStyle(evaluation.verdict.color).contentTransition(.symbolEffect(.replace))
-                    Text(evaluation.verdict.title).font(.rowTitle).foregroundStyle(Ink.text).contentTransition(.opacity)
+                    Text(evaluation.verdict.title).font(.rowTitle).foregroundStyle(Ink.text).contentTransition(.opacity).lineLimit(1).layoutPriority(1)
                     Spacer()
                     Steady(widest: "At least 1000% of its limit") { Text(useText(evaluation)).contentTransition(.numericText()) }.font(.figure(13, .medium)).foregroundStyle(Ink.secondary)
                 }

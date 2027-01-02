@@ -132,9 +132,9 @@ struct MustHaves: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Gap.m) {
             if showsHeader { SectionHeader("What a replacement needs", "A plan without a must-have is ruled out, however cheap it is") }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: Gap.xl), GridItem(.flexible(), spacing: Gap.xl)], alignment: .leading, spacing: Gap.m) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Gap.xl, alignment: .top), count: 2), alignment: .leading, spacing: Gap.m) {
                 ForEach(Capability.allCases) { item in
-                    HStack(spacing: Gap.m) {
+                    HStack(alignment: .firstTextBaseline, spacing: Gap.m) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(item.title).font(.rowTitle).foregroundStyle(Ink.text)
                             Text(item.relevance).font(.small).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)

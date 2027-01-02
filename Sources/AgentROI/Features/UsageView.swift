@@ -204,7 +204,8 @@ private struct HeatmapSection: View {
                 DaySquares(map: map, hovered: hovered, wave: wave)
                     .onPointer { point, _ in hovered = point.flatMap { DaySquares.cell(at: $0, in: map)?.day } }
             }
-            .defaultScrollAnchor(.trailing)
+            // Opens at today when it has to scroll, and starts under its title when it doesn't.
+            .defaultScrollAnchor(.trailing).defaultScrollAnchor(.leading, for: .alignment)
         }
         .onAppear { withAnimation(still ? nil : .linear(duration: 0.75)) { wave = 1 } }
     }

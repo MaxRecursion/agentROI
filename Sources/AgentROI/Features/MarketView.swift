@@ -164,7 +164,7 @@ private struct Sources: View {
             SectionHeader("Where prices come from", "If a page can't be read, its last verified values stay and it's marked here") {
                 Button("Watch another page") { adds = .source }.buttonStyle(QuietButtonStyle())
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: Gap.xl), GridItem(.flexible(), spacing: Gap.xl)], alignment: .leading, spacing: Gap.m) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Gap.xl, alignment: .top), count: 2), alignment: .leading, spacing: Gap.m) {
                 ForEach(model.catalog.sources) { source in row(source) }
             }
         }

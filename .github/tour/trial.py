@@ -48,10 +48,11 @@ sub("Sources/AgentROI/App/AgentROIApp.swift", [
         if trial.contains("frames") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { shared.link = NSScreen.main?.displayLink(target: shared, selector: #selector(tick)); shared.link?.add(to: .main, forMode: .common) } }
     }
     func report() {
-        let s = gaps.sorted(); gaps = []
-        if s.count > 4 { print(String(format: "FRAMES %d in %.1f s, middle %.1f ms, 95%% under %.1f ms, longest %.1f ms, late %.0f%%, most passes %d in %d ms", s.count, s.reduce(0, +) / 1000, s[s.count / 2], s[s.count * 95 / 100], s.last!, 100 * Double(s.filter { $0 > 25 }.count) / Double(s.count), Watch.most.passes, Int(Watch.most.ms))) } else { print("FRAMES none") }
+        let s = gaps.sorted(); gaps = []; let busy = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e6, spent = busy - self.busy; self.busy = busy
+        if s.count > 4 { print(String(format: "FRAMES %d in %.1f s, middle %.1f ms, 95%% under %.1f ms, longest %.1f ms, late %.0f%%, most passes %d in %d ms, busy %.0f%%, %.1f ms a frame", s.count, s.reduce(0, +) / 1000, s[s.count / 2], s[s.count * 95 / 100], s.last!, 100 * Double(s.filter { $0 > 25 }.count) / Double(s.count), Watch.most.passes, Int(Watch.most.ms), 100 * spent / max(1, s.reduce(0, +)), spent / Double(s.count))) } else { print("FRAMES none") }
         Watch.most = Turn()
     }
+    var busy = 0.0
     @objc func tick(_ link: CADisplayLink) { let now = CACurrentMediaTime(); if last > 0 { gaps.append((now - last) * 1000) }; last = now }
 }
 
@@ -69,3 +70,12 @@ sub("Sources/AgentROI/App/RootView.swift", [
     ("                if let page = view as? any SizedPage { page.sizingOptions = []; return }", "                if let page = view as? any SizedPage { if !trial.contains(\"sized\") { page.sizingOptions = [] }; return }"),
 ])
 sub("Sources/AgentROI/Features/OverviewView.swift", [("                ChosenMerger().frame(height: 330)", "                if trial.contains(\"n-merger\") { Color.clear.frame(height: 330) } else { ChosenMerger().frame(height: 330) }")])
+
+sub("Sources/AgentROI/Features/AlternativesView.swift", [
+    ("            ReplayChart(replay: dashboard.evaluator.replay(evaluation.plan, scale: model.scale))\n", "            if !trial.contains(\"n-chart\") { ReplayChart(replay: dashboard.evaluator.replay(evaluation.plan, scale: model.scale)) }\n"),
+    ("            PlanFigures(evaluation: evaluation)\n            Hairline()\n", "            if !trial.contains(\"n-figures\") { PlanFigures(evaluation: evaluation) }\n            Hairline()\n"),
+    ("            EvidenceView(evaluation: evaluation, showsTitle: false)\n            CheckoutPrice", "            if !trial.contains(\"n-evidence\") { EvidenceView(evaluation: evaluation, showsTitle: false) }\n            CheckoutPrice"),
+    ("                    if let selected {\n", "                    if let selected, !trial.contains(\"n-detail\") {\n"),
+    ("ForEach(rows) { row in", "ForEach(trial.contains(\"n-rows\") ? Array(rows.prefix(3)) : rows) { row in"),
+    (".animation(.settle, value: rows.map(\\.id))", ".animation(trial.contains(\"n-move\") ? nil : .settle, value: rows.map(\\.id))"),
+])

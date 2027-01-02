@@ -6,57 +6,23 @@ permissions:
   contents: read
 
 jobs:
-  hunt:
-    name: Hunt ${{ matrix.name }}
+  smooth:
+    name: Smoothness ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: one, os: macos-15, trials: "now" }
-          - { name: two, os: macos-15, trials: "bare" }
+          - { name: one, os: macos-26, trials: "now sized now sized" }
+          - { name: two, os: macos-26, trials: "now n-chart n-figures n-evidence n-detail n-rows n-move now" }
+          - { name: three, os: xcode-27, trials: "now sized now sized" }
     steps:
       - uses: actions/checkout@v6
       - run: python3 .github/tour/trial.py && bash scripts/build-app.sh
-      - run: bash .github/tour/hunt.sh ${{ matrix.trials }}
+      - run: bash .github/tour/smooth.sh "${{ matrix.trials }}"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: hunt-${{ matrix.name }}
-          path: tour
-
-  smooth:
-    name: Smoothness on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26]
-    steps:
-      - uses: actions/checkout@v6
-      - run: python3 .github/tour/trial.py && bash scripts/build-app.sh
-      - run: bash .github/tour/smooth.sh
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: smooth-${{ matrix.os }}
-          path: tour
-
-  notify:
-    name: Notifications on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26]
-    steps:
-      - uses: actions/checkout@v6
-      - run: bash .github/tour/notify.sh
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: notify-${{ matrix.os }}
+          name: smooth-${{ matrix.name }}
           path: tour
