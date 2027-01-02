@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [xcode-27]
+        os: [macos-26, macos-15]
     steps:
       - uses: actions/checkout@v6
       - run: python3 .github/tour/patch.py && bash scripts/build-app.sh
@@ -22,21 +22,4 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: clicks-${{ matrix.os }}
-          path: tour
-
-  notify:
-    name: Notifications on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 14
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [xcode-27]
-    steps:
-      - uses: actions/checkout@v6
-      - run: bash .github/tour/notify.sh
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: notify-${{ matrix.os }}
           path: tour

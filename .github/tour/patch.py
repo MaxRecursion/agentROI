@@ -8,7 +8,7 @@ sub("Sources/AgentROI/DesignSystem/Theme.swift", [("enum Gap {", '''let trial = 
 /// True when a part is switched off. "all" switches everything off, and "+name" puts one part back.
 func off(_ name: String) -> Bool { trial.contains(name) || trial.contains("all") && !trial.contains("+" + name) }
 extension View {
-    @ViewBuilder func unless<V: View>(_ name: String, _ change: (Self) -> V) -> some View { if off(name) { self } else { change(self) } }
+    @ViewBuilder func unless<V: View>(_ name: String, @ViewBuilder _ change: (Self) -> V) -> some View { if off(name) { self } else { change(self) } }
 }
 enum Gap {''')])
 sub("Sources/AgentROI/Features/OverviewView.swift", [
