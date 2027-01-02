@@ -8,29 +8,40 @@ struct RootView: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Group {
-            if !model.isLoaded { ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity) }
-            else if model.needsOnboarding { OnboardingView().transition(.opacity) }
-            else { main.transition(.opacity) }
-        }
-        .background(Ink.window)
-        .animation(still ? nil : .smooth(duration: 0.5), value: model.needsOnboarding)
-        .overlay(alignment: .bottom) { NoticeView().padding(.bottom, Gap.l) }
-        .onAppear { model.showWindow = { openWindow(id: "main"); NSApp.activate() } }
-        .preferredColorScheme(model.preferences.appearance == .system ? nil : model.preferences.appearance == .dark ? .dark : .light)
-        .sheet(item: Binding(get: { model.editing }, set: { model.editing = $0 })) { item in
-            SubscriptionEditor(item, isNew: !model.subscriptions.contains { $0.id == item.id }).environment(model)
+        // The split view is there from the start, under whatever comes first. On macOS 26, one that arrives after its
+        // window gets a pale strip above the sidebar.
+        main
+            .disabled(!isReady).accessibilityHidden(!isReady)
+            .overlay { if !isReady { first.transition(.opacity) } }
+            .background(Ink.window)
+            .animation(still ? nil : .smooth(duration: 0.5), value: isReady)
+            .overlay(alignment: .bottom) { NoticeView().padding(.bottom, Gap.l) }
+            .onAppear { model.showWindow = { openWindow(id: "main"); NSApp.activate() } }
+            .preferredColorScheme(model.preferences.appearance == .system ? nil : model.preferences.appearance == .dark ? .dark : .light)
+            .sheet(item: Binding(get: { model.editing }, set: { model.editing = $0 })) { item in
+                SubscriptionEditor(item, isNew: !model.subscriptions.contains { $0.id == item.id }).environment(model)
+            }
+    }
+
+    /// False while the saved data is being read, and until the first questions are answered.
+    private var isReady: Bool { model.isLoaded && !model.needsOnboarding }
+
+    @ViewBuilder private var first: some View {
+        ZStack {
+            Ink.window.ignoresSafeArea()
+            if model.isLoaded { OnboardingView() } else { ProgressView().controlSize(.small) }
         }
     }
 
     private var main: some View {
         NavigationSplitView {
-            Sidebar().navigationSplitViewColumnWidth(min: 190, ideal: 208, max: 250)
+            Sidebar().navigationSplitViewColumnWidth(min: 190, ideal: 208, max: 250).toolbar(removing: isReady ? nil : .sidebarToggle)
         } detail: {
             VStack(spacing: 0) {
                 if let problem = model.storageProblem { Banner(symbol: "externaldrive.badge.exclamationmark", text: problem) }
                 ZStack {
-                    screen.id(model.screen).transition(still ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
+                    // Waits for its turn, so its first animations are seen.
+                    if isReady { screen.id(model.screen).transition(still ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity)) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(.smooth(duration: 0.35), value: model.screen)

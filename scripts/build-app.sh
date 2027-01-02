@@ -40,8 +40,7 @@ if [ $install = yes ]; then
     for _ in 1 2 3 4 5; do if pgrep -x AgentROI >/dev/null; then sleep 1; fi; done
     if pgrep -x AgentROI >/dev/null; then fail "Agent ROI is still open. Quit it from its menu bar icon, then run this again."; fi
   fi
-  rm -rf "/Applications/Agent ROI.app"
-  ditto "$app" "/Applications/Agent ROI.app"
+  { rm -rf "/Applications/Agent ROI.app" && ditto "$app" "/Applications/Agent ROI.app"; } || fail "macOS didn't let Terminal change Applications. Allow Terminal in System Settings > Privacy & Security > App Management, then run this again."
   app="/Applications/Agent ROI.app"
   echo "✓ Installed in /Applications"
 fi

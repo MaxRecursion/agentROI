@@ -2,7 +2,15 @@
 # Temporary: does a copy of the app opened from Applications get permission for notifications, show one, and open at login?
 set -uo pipefail
 ax="$RUNNER_TEMP/ax"; out=$PWD/tour; mkdir -p "$out"; xcrun swiftc .github/tour/ax.swift -o "$ax" || exit 1
-"$ax" display; ditto -x -k "built/Agent ROI.zip" /Applications; app="/Applications/Agent ROI.app"
+"$ax" display; app="/Applications/Agent ROI.app"; running() { sleep 4; pgrep -fl "^/Applications/Agent ROI" || echo "NOT RUNNING"; "$ax" window 2>&1 | head -2; }
+echo "=== the setup script"
+bash scripts/setup.sh 2>&1 | tail -14; running
+echo "=== the setup script again, while the app is open"
+bash scripts/setup.sh 2>&1 | tail -9; running
+echo "=== the ready-built copy, marked as a download"
+mkdir -p ~/Downloads; ditto -c -k --keepParent "$app" ~/Downloads/"Agent ROI.zip"; xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;" ~/Downloads/"Agent ROI.zip"
+cat scripts/setup.sh | bash -s -- --ready-built 2>&1 | tail -7; running; xattr -l "$app" | head -3; shot setup
+osascript -e 'quit app "Agent ROI"'; sleep 2
 shot() { screencapture -x "$out/$1.png"; }
 says() { "$ax" dump 2>/dev/null | grep -iE "$1" | sed 's/^ *//' | cut -c1-170 | head -${2:-3}; }
 open "$app"; sleep 5; unset AX_PID

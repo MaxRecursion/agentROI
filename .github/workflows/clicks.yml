@@ -4,38 +4,36 @@ on: push
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
-  sidebar:
-    name: Sidebar strip
-    runs-on: macos-26
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v6
-      - run: bash .github/tour/sidebar.sh
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: sidebar
-          path: tour
-
-  notify:
-    name: Notifications on ${{ matrix.os }}
+  clicks:
+    name: Clicks on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 6
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
         os: [macos-26, macos-15]
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v4
+      - run: python3 .github/tour/patch.py && bash scripts/build-app.sh
+      - run: bash .github/tour/clicks.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: ${{ matrix.os }}
-          run-id: 53100905437
-          github-token: ${{ github.token }}
-          path: built
+          name: clicks-${{ matrix.os }}
+          path: tour
+
+  notify:
+    name: Notifications on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    steps:
+      - uses: actions/checkout@v6
       - run: bash .github/tour/notify.sh
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

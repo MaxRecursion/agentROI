@@ -116,6 +116,10 @@ func open(_ title: String) {
     if let row = find(title, "StaticText") { click(at: row.middle) }
     check("\(title) opens from the sidebar") { find(title == "Overview" ? "Right now" : title, "Heading") != nil }; wait(0.5)
 }
+func resize(_ width: Double, _ height: Double) {
+    guard let window = (attribute(AXUIElementCreateApplication(process.processIdentifier), kAXWindowsAttribute) as? [AXUIElement])?.first else { return }
+    var size = CGSize(width: width, height: height); AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &size)!); wait(0.6)
+}
 /// How bright the lower right corner of the window is, from 0 to 1.
 func brightness() -> Double {
     picture("corner"); let file = pictures.appendingPathComponent("corner.png"); defer { try? FileManager.default.removeItem(at: file) }
@@ -139,7 +143,11 @@ func menuBarItem() -> Node? {
 func clickMenuBar() { if let item = menuBarItem() { click(at: item.middle); wait(0.8) } }
 func everythingIsNamed(_ name: String) {
     let controls: Set = ["Button", "PopUpButton", "Slider", "CheckBox", "TextField", "Incrementor", "Switch"], system: Set = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton", "AXIncrementPage", "AXDecrementPage", "AXIncrementArrow", "AXDecrementArrow"]
-    let unnamed = screen.filter { controls.contains($0.role) && $0.frame.width > 0 && !system.contains($0.subrole) && Set($0.labels).subtracting([$0.value]).isEmpty }
+    let all = screen, dates = all.filter { $0.role.contains("Date") }.map { $0.frame.insetBy(dx: -24, dy: -4) }
+    // The arrows beside a date belong to the system's own date field, which has a name.
+    func isSystemPart(_ node: Node) -> Bool { system.contains(node.subrole) || node.role == "Incrementor" && dates.contains { $0.intersects(node.frame) } }
+    let unnamed = all.filter { controls.contains($0.role) && $0.frame.width > 0 && !isSystemPart($0) && Set($0.labels).subtracting([$0.value]).isEmpty }
+    for node in unnamed { print("    beside the unnamed \(node.role):", all.filter { $0.frame.width < 300 && $0.frame.insetBy(dx: -24, dy: -4).intersects(node.frame) }.map { "\($0.role) \($0.labels)" }) }
     check("\(name): every control has a name for VoiceOver\(unnamed.isEmpty ? "" : " (\(unnamed.map { "\($0.role) \($0.value)" }.joined(separator: ", ")))")", within: 0) { unnamed.isEmpty }
 }
 
@@ -260,7 +268,7 @@ print("— Live prices")
 open("Market Watch"); if let button = find("Check now", "Button"), button.isEnabled { click(at: button.middle) }
 check("finishes checking the official pages", within: 90) { shows("Official pages last checked") && find("Check now", "Button")?.isEnabled == true }; picture("account-market")
 // Which pages answer depends on the network, so this is shown and not judged.
-let pages = screen.flatMap(\.labels); print("    \(pages.filter { $0.hasPrefix("Checked ") }.count) pages read.", pages.filter { $0.contains("Last good check") })
+print("   ", screen.flatMap(\.labels).first { $0.contains("sources checked") || $0.contains("No source could be reached") } ?? "no notice about the sources")
 
 print("— Undo")
 open("Settings"); use("Claude limits", "CheckBox", until: { value("Claude limits", "CheckBox") == "0" })
@@ -270,10 +278,8 @@ start([]); check("remembers everything after a restart") { find("Right now", "He
 open("Usage"); check("still counts 1.68M tokens", within: 10) { shows("1.68M") }
 
 print("— A small window")
-if let window = attribute(AXUIElementCreateApplication(process.processIdentifier), kAXWindowsAttribute) as? [AXUIElement], let first = window.first {
-    var size = CGSize(width: 960, height: 600); AXUIElementSetAttributeValue(first, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &size)!); wait(0.6)
-    for name in ["Overview", "Usage", "Subscriptions", "Alternatives", "Market Watch", "Settings"] { open(name); picture("small-\(name.lowercased().replacingOccurrences(of: " ", with: "-"))") }
-}
+resize(960, 600)
+for name in ["Overview", "Usage", "Subscriptions", "Alternatives", "Market Watch", "Settings"] { open(name); picture("small-\(name.lowercased().replacingOccurrences(of: " ", with: "-"))") }
 quit()
 
 try? FileManager.default.removeItem(at: home)

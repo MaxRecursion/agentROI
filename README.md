@@ -4,13 +4,15 @@ A native Mac app that answers one question from your real usage: can one paid su
 
 ## Build and install
 
-You need macOS 15 or later and Xcode 16 or later. Xcode 26 adds Liquid Glass on macOS 26.
+You need macOS 15 or later and Xcode 16 or later. Xcode 26 adds Liquid Glass on macOS 26. Paste this into Terminal:
 
 ```sh
-bash scripts/build-app.sh --install --run
+curl -fsSL https://raw.githubusercontent.com/MaxRecursion/agentROI/main/scripts/setup.sh | bash
 ```
 
-This builds `dist/Agent ROI.app`, copies it to Applications and opens it. Leave out `--install` to keep it in `dist`. Closing the window leaves the app running in the menu bar.
+It gets the code, builds the app, copies it to Applications and opens it. Run it again for a newer version. Closing the window leaves the app running in the menu bar.
+
+Already have the code? `bash scripts/build-app.sh --install --run` does the same from your own copy. Leave out `--install` to keep the app in `dist`.
 
 After a rebuild, macOS may ask once whether Agent ROI can read its own Copilot token from your Keychain. Choose Always Allow.
 

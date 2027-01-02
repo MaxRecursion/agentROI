@@ -48,6 +48,12 @@ func click(_ p: CGPoint, counted: Bool = true) {
     }
 }
 
+/// A click like the one of a real mouse: the pointer travels there first.
+func hand(_ p: CGPoint) {
+    let source = CGEventSource(stateID: .hidSystemState)
+    for step in 0...6 { CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: p.x - 12 + Double(step) * 2, y: p.y), mouseButton: .left)?.post(tap: .cghidEventTap); usleep(10_000) }
+    for type in [CGEventType.leftMouseDown, .leftMouseUp] { let m = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: p, mouseButton: .left); m?.setIntegerValueField(.mouseEventClickState, value: 1); m?.post(tap: .cghidEventTap); usleep(50_000) }
+}
 switch arguments.first {
 case "trust": print("trusted", AXIsProcessTrusted(), "windows", tops().count)
 case "dump":
@@ -78,13 +84,28 @@ case "menubar":
     print("menu bar item:", labels(item), AXUIElementPerformAction(item, kAXPressAction as CFString).rawValue)
 case "menuclick":
     guard let bar = get(root, "AXExtrasMenuBar"), let item = children(bar as! AXUIElement).first else { print("no menu bar item"); exit(2) }
-    let r = frame(item); click(CGPoint(x: r.midX, y: r.midY)); print("clicked the menu bar item")
+    let r = frame(item); hand(CGPoint(x: r.midX, y: r.midY)); print("clicked the menu bar item at", r)
 case "colors":
     // colors <window picture> <name>: down the middle of the sidebar, at its top and lower down
     guard let data = try? Data(contentsOf: URL(fileURLWithPath: arguments[1])), let image = NSBitmapImageRep(data: data) else { print("no picture"); exit(2) }
     let scale = Double(image.pixelsWide) / (tops().first.map { frame($0).width } ?? 1)
     func at(_ x: Double, _ y: Double) -> String { let c = image.colorAt(x: Int(x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB); return c.map { "\(Int($0.redComponent * 255)),\(Int($0.greenComponent * 255)),\(Int($0.blueComponent * 255))" } ?? "?" }
     print(arguments[2] + ":", [12.0, 24, 36, 44, 60, 300, 400].map { "y\(Int($0)) " + at(140, $0) }.joined(separator: "  "))
+case "map":
+    // map <label> <log> <margin>: which points in and around a control answer, row by row
+    guard let e = find(arguments[1], "AXButton") else { print("no element \(arguments[1])"); exit(2) }
+    let r = frame(e), margin = arguments.count > 3 ? Double(arguments[3])! : 0
+    func fired() -> Int { ((try? String(contentsOfFile: arguments[2], encoding: .utf8)) ?? "").components(separatedBy: "FIRED").count }
+    print("map of \(arguments[1])", r, "columns: 3 from the left, 24 from the left, middle, 3 from the right")
+    for y in stride(from: 2 - margin, to: Double(r.height) + margin, by: margin > 0 ? 8 : 5) {
+        var line = "  y\(Int(y)):"
+        for x in [3.0, 24, Double(r.width) / 2, Double(r.width) - 3] { let before = fired(); hand(CGPoint(x: Double(r.minX) + x, y: Double(r.minY) + y)); usleep(100_000); line += fired() > before ? " ●" : " ·" }
+        print(line)
+    }
+case "panel":
+    // every window of the app, also panels that accessibility doesn't list
+    let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    print(all.filter { $0[kCGWindowOwnerPID as String] as? pid_t == running.processIdentifier }.map { "layer \($0[kCGWindowLayer as String] ?? "?") \(($0[kCGWindowBounds as String] as? [String: Any])?["Width"] ?? 0)×\(($0[kCGWindowBounds as String] as? [String: Any])?["Height"] ?? 0)" }.joined(separator: ", "))
 case "has":
     print(find(arguments[1], "AXButton") == nil ? "no" : "yes")
 case "handclick":
