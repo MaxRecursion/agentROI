@@ -194,6 +194,8 @@ use("Show all", until: { find("Show fewer", "Button") != nil })
 if let bill = screen.first(where: { $0.role == "Button" && $0.labels.contains { $0.hasPrefix("Delete the ") } })?.labels.first(where: { $0.hasPrefix("Delete the ") }) { use(bill, until: { find(bill, "Button") == nil }) }
 
 print("— Alternatives")
+// Wide enough for every column. A narrow window folds the last ones away.
+resize(1_500, 900)
 open("Alternatives"); everythingIsNamed("Alternatives"); picture("alternatives")
 for name in ["All paid", "Free", "Within ₹4,954"] { use(name) }
 for name in ["Sort by a month", "Sort by you save", "Sort by plan"] { use(name, until: { value(name, "Button") == "Sorted" }) }

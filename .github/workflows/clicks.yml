@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15]
+        os: [xcode-27]
     steps:
       - uses: actions/checkout@v6
       - run: python3 .github/tour/patch.py && bash scripts/build-app.sh
@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15]
+        os: [xcode-27]
     steps:
       - uses: actions/checkout@v6
       - run: bash .github/tour/notify.sh

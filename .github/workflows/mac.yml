@@ -27,8 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Xcode 26 with Liquid Glass, and Xcode 16 without it.
-        os: [macos-26, macos-15]
+        # Xcode 27 on macOS 27, Xcode 26 on macOS 26, and Xcode 16 on macOS 15, which has no Liquid Glass.
+        os: [xcode-27, macos-26, macos-15]
     steps:
       - uses: actions/checkout@v6
       - name: Build
