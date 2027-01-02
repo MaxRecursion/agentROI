@@ -35,7 +35,8 @@ struct RootView: View {
 
     private var main: some View {
         NavigationSplitView {
-            Sidebar().navigationSplitViewColumnWidth(min: 190, ideal: 208, max: 250).toolbar(removing: isReady ? nil : .sidebarToggle)
+            // The width goes last. Anything after it keeps the split view from seeing it.
+            Sidebar().toolbar(removing: isReady ? nil : .sidebarToggle).navigationSplitViewColumnWidth(min: 190, ideal: 208, max: 250)
         } detail: {
             VStack(spacing: 0) {
                 if let problem = model.storageProblem { Banner(symbol: "externaldrive.badge.exclamationmark", text: problem) }
