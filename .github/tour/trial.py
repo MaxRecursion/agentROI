@@ -1,4 +1,4 @@
-"""Temporary, CI only: several ways to keep the title bar at one height from the first moment on."""
+"""Temporary, CI only: several ways to build the sidebar, a small window, and the reason of an exception before the app stops."""
 def sub(p, pairs):
     s = open(p).read()
     for a, b in pairs:
@@ -6,42 +6,39 @@ def sub(p, pairs):
     open(p, "w").write(s)
 sub("Sources/AgentROI/DesignSystem/Theme.swift", [("enum Gap {", 'let trial = Set((ProcessInfo.processInfo.environment["TRIAL"] ?? "").split(separator: ",").map(String.init))\nenum Gap {')])
 sub("Sources/AgentROI/App/AgentROIApp.swift", [
-    ("            return WindowPlacement(CGPoint(", "            return WindowPlacement(size: CGSize(width: 1000, height: 650))\n            return WindowPlacement(CGPoint("),
+    ("            return WindowPlacement(CGPoint(", "            if !trial.contains(\"big\") { return WindowPlacement(size: CGSize(width: 1000, height: 650)) }\n            return WindowPlacement(CGPoint("),
     ("        let arguments = CommandLine.arguments\n", '''        let arguments = CommandLine.arguments
-        Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in MainActor.assumeIsolated {
-            for w in NSApp.windows where w.identifier?.rawValue.hasPrefix("main") == true {
-                print("window \\(w.frame.size) layout \\(w.contentLayoutRect.size) items \\(w.toolbar?.items.map { $0.itemIdentifier.rawValue.suffix(28) + ($0.isHidden ? " hidden" : "") } ?? ["no toolbar"])"); fflush(stdout)
+        let tell: @convention(block) (AnyObject, NSException) -> Void = { _, e in
+            print("EXCEPTION \\(e.name.rawValue): \\(e.reason ?? "")"); for line in e.callStackSymbols.prefix(70) { print("  ", line) }; fflush(stdout); _exit(9)
+        }
+        class_replaceMethod(NSApplication.self, Selector(("_crashOnException:")), imp_implementationWithBlock(tell), "v@:@")
+        var heights: [String] = []
+        Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in MainActor.assumeIsolated {
+            guard let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }), let content = w.contentView else { return }
+            func visit(_ view: NSView, _ depth: Int) -> [String] {
+                let wanted = view.constraints.filter { $0.firstAttribute == .height && $0.firstItem === view && $0.secondItem == nil && $0.constant > 80 }.map { "\\($0.relation == .greaterThanOrEqual ? ">=" : $0.relation == .equal ? "=" : "<=")\\(Int($0.constant))@\\(Int($0.priority.rawValue))" }
+                let line = wanted.isEmpty && view.frame.height < 560 ? [] : ["\\(String(repeating: " ", count: depth))\\(String(describing: type(of: view)).prefix(60)) \\(Int(view.frame.width))x\\(Int(view.frame.height)) \\(wanted.joined(separator: " "))"]
+                return line + (depth < 9 ? view.subviews.flatMap { visit($0, depth + 1) } : [])
             }
+            let now = visit(content, 0); if now != heights { heights = now; if trial.contains("tree") { print("--- window \\(w.frame.size)"); now.prefix(40).forEach { print($0) }; fflush(stdout) } }
         } }
 '''),
 ])
 sub("Sources/AgentROI/App/RootView.swift", [
-    (".toolbar(removing: isReady ? nil : .sidebarToggle)", ".toolbar(removing: isReady || trial.contains(\"w-toggle\") || trial.contains(\"w-hide\") ? nil : .sidebarToggle)"),
-    ("            .background(Ink.window)\n            .animation(", '''            .background { GeometryReader { p in Ink.window.onChange(of: [p.size.width, p.size.height, p.safeAreaInsets.top, p.safeAreaInsets.bottom], initial: true) { _, new in print("root \\(new) ready \\(isReady)"); fflush(stdout) } } }
-            .modifier(ToolbarTrial(isReady: isReady))
+    ("            .background(Ink.window)\n            .animation(", '''            .background { GeometryReader { p in Ink.window.onChange(of: [p.size.width, p.size.height, p.safeAreaInsets.top, p.safeAreaInsets.bottom], initial: true) { _, new in if trial.contains("tree") { print("root \\(new) ready \\(isReady)"); fflush(stdout) } } } }
             .animation('''),
+    ("""    var body: some View {
+        List(selection: Binding<Screen?>""", """    @ViewBuilder var body: some View {
+        if trial.contains("s-geo") { GeometryReader { p in rows.safeAreaInset(edge: .bottom) { foot }.frame(width: p.size.width, height: p.size.height) } }
+        else if trial.contains("s-frame") { rows.safeAreaInset(edge: .bottom) { foot }.frame(minHeight: 0, maxHeight: .infinity, alignment: .top) }
+        else if trial.contains("s-stack") { VStack(spacing: 0) { rows; foot } }
+        else if trial.contains("s-over") { rows.overlay(alignment: .bottom) { foot } }
+        else if trial.contains("s-none") { rows }
+        else { rows.safeAreaInset(edge: .bottom) { foot } }
+    }
+    private var foot: some View { VStack(alignment: .leading, spacing: Gap.m) { AlertsButton(); status }.padding(Gap.m) }
+    private var rows: some View {
+        List(selection: Binding<Screen?>"""),
+    ("""        .safeAreaInset(edge: .bottom) { VStack(alignment: .leading, spacing: Gap.m) { AlertsButton(); status }.padding(Gap.m) }
+""", ""),
 ])
-open("Sources/AgentROI/App/RootView.swift", "a").write('''
-private struct ToolbarTrial: ViewModifier {
-    var isReady: Bool
-    func body(content: Content) -> some View {
-        if trial.contains("w-item") { content.toolbar { if !isReady { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) } } } }
-        else if trial.contains("w-always") { content.toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) } } }
-        else if trial.contains("w-visible") { content.toolbarVisibility(.visible, for: .windowToolbar) }
-        else if trial.contains("w-hide") {
-            content.onChange(of: isReady, initial: true) { _, ready in
-                func apply() { for w in NSApp.windows { for item in w.toolbar?.items ?? [] where item.itemIdentifier.rawValue.localizedCaseInsensitiveContains("toggleSidebar") { item.isHidden = !ready } } }
-                apply(); DispatchQueue.main.async { apply() }; DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { apply() }
-            }
-        } else { plain(content) }
-    }
-    @ViewBuilder private func plain(_ content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(macOS 26.0, *), trial.contains("w-plain") { content.toolbar { if !isReady { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }.sharedBackgroundVisibility(.hidden) } } }
-        else { content }
-        #else
-        content
-        #endif
-    }
-}
-''')

@@ -147,9 +147,17 @@ case "tree":
     for top in tops() + children(root) { _ = walk(top) { e, d in
         var names: CFArray?; AXUIElementCopyActionNames(e, &names); let all = (names as? [String]) ?? []
         print(String(repeating: " ", count: min(d, 12)) + text(e, kAXRoleAttribute), text(e, kAXSubroleAttribute), labels(e).joined(separator: " | ").prefix(120), all.map { $0.replacingOccurrences(of: "\n", with: " ") })
-        if !done, arguments.count > 1, let hit = all.first(where: { $0.contains(arguments[1]) }) { done = true; print("   perform", hit.prefix(40), AXUIElementPerformAction(e, hit as CFString).rawValue) }
+        if !done, arguments.count > 1, let hit = all.first(where: { $0 == arguments[1] || $0.hasPrefix("Name:\(arguments[1])\n") }) { done = true; print("   perform", hit.prefix(40), AXUIElementPerformAction(e, hit as CFString).rawValue) }
         return true
     } }
+case "banner":
+    // banner <text>: presses the notification that mentions it
+    var pressed = false
+    for top in tops() + children(root) { _ = walk(top) { e, _ in
+        if !pressed, text(e, kAXSubroleAttribute).hasPrefix("AXNotificationCenter"), labels(e).joined(separator: " ").contains(arguments[1]) { pressed = true; print("banner:", labels(e).joined(separator: " | ").prefix(200), "press", AXUIElementPerformAction(e, kAXPressAction as CFString).rawValue) }
+        return !pressed
+    } }
+    if !pressed { print("no banner about", arguments[1]) }
 case "focus": running.activate(); usleep(300_000)
 default: print("?")
 }

@@ -31,7 +31,10 @@ settings=~/.claude/settings.json; cat $settings | head -12
 command=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.claude/settings.json')))['statusLine']['command'])"); now=$(date +%s)
 echo "{\"rate_limits\":{\"five_hour\":{\"used_percentage\":93,\"resets_at\":$((now+5000))},\"seven_day\":{\"used_percentage\":41,\"resets_at\":$((now+200000))}}}" | sh -c "$command"
 "$ax" key 15 cmd; for i in 1 2 3 4 5 6 7 8; do sleep 5; says "new alert" 1 | grep . && break; done; sleep 1; shot notify-3-banner
-[ -n "$center" ] && AX_PID=$center "$ax" dump | cut -c1-200 | head -20
+[ -n "$center" ] && { AX_PID=$center "$ax" tree "Nothing" | grep -i "roi\|limit" | cut -c1-260 | head; }
+# Pressing the banner should bring the app to the front on the right screen
+"$ax" key 13 cmd; sleep 1
+[ -n "$center" ] && { AX_PID=$center "$ax" banner "limit" | head -3; sleep 2.5; "$ax" front; says "Heading" 3; shot notify-3-pressed; "$ax" key 43 cmd; sleep 1; }
 echo "=== opens at login"; "$ax" press "Open at login" AXCheckBox; sleep 1.5; shot notify-4-login; says "login|approval|permitted|couldn|error" 6; "$ax" dump | tail -4 | cut -c1-200
 limited 15 sudo sfltool dumpbtm 2>/dev/null | grep -iE -A8 "agent ?roi" | head -14
 says "Open at login" 2; limited 40 log show --last 40s --predicate '(process == "AgentROI" AND subsystem CONTAINS "SMAppService") OR (subsystem == "com.apple.UserNotifications" AND eventMessage CONTAINS "agentroi")' --style compact 2>/dev/null | cut -c1-230 | tail -14

@@ -41,6 +41,19 @@ jobs:
           name: notify-${{ matrix.os }}
           path: tour
 
+  hunt:
+    name: Hunt ${{ matrix.trial }}
+    runs-on: macos-15
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: [s-now, s-geo]
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 .github/tour/trial.py && bash scripts/build-app.sh
+      - run: bash .github/tour/hunt.sh "${{ matrix.trial }}"
+
   smooth:
     name: Smoothness on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -58,16 +71,3 @@ jobs:
         with:
           name: smooth-${{ matrix.os }}
           path: tour
-
-  crash:
-    name: Crash on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15]
-    steps:
-      - uses: actions/checkout@v6
-      - run: bash scripts/build-app.sh
-      - run: bash .github/tour/crash.sh

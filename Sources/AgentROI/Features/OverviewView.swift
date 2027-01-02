@@ -108,7 +108,8 @@ private struct PlanDock: View {
     }
 
     private func pill(_ evaluation: PlanEvaluation?) -> some View {
-        let isOn = model.selectedPlanID == evaluation?.id || (evaluation == nil && model.selectedEvaluation == nil)
+        // Asks for the plan and not its evaluation, which changes with every step of the workload slider.
+        let isOn = evaluation.map { $0.id == model.selectedPlanID } ?? (model.catalog.plan(model.selectedPlanID) == nil)
         return Button {
             withAnimation(.merge) { model.selectedPlanID = evaluation?.id ?? AppModel.today }
         } label: {
