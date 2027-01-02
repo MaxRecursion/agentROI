@@ -80,6 +80,16 @@ extension View {
     func floatingGlass(radius: CGFloat = 20) -> some View { background { Color.clear.modifier(GlassStyle(radius: radius)) } }
     func pointerLight() -> some View { modifier(PointerLight()) }
     func sealed() -> some View { Sealed { self } }
+    /// Where the pointer is inside a drawing, with the drawing's size. Nil once it has left.
+    func onPointer(_ move: @escaping (CGPoint?, CGSize) -> Void) -> some View {
+        overlay {
+            GeometryReader { proxy in
+                Color.clear.contentShape(Rectangle()).onContinuousHover { phase in
+                    if case .active(let point) = phase { move(point, proxy.size) } else { move(nil, proxy.size) }
+                }
+            }
+        }
+    }
 }
 
 /// As large as its content, but silent about the alignment inside. Stacks and frames ask about that at every level, and

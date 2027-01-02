@@ -68,10 +68,13 @@ struct AlternativesView: View {
                     }
                 }
                 .frame(maxWidth: .infinity).animation(.settle, value: rows.map(\.id))
-                if let selected {
-                    PlanDetail(evaluation: selected, dashboard: dashboard).id(selected.id)
-                        .transition(.opacity.combined(with: .offset(x: 10))).frame(width: detail, alignment: .topLeading).panel()
+                ZStack(alignment: .topLeading) {
+                    if let selected {
+                        PlanDetail(evaluation: selected, dashboard: dashboard).id(selected.id)
+                            .transition(.opacity.combined(with: .offset(x: 10))).frame(width: detail, alignment: .topLeading).panel()
+                    }
                 }
+                .animation(.settle, value: selected?.id)
             }
             .animation(.settle, value: selected?.id).animation(.settle, value: order).animation(.settle, value: scope)
         }
@@ -107,7 +110,7 @@ private struct PlanRow: View, Equatable {
         return "Missing \(first.title)" + (item.missingMandatory.count > 1 ? " and \(item.missingMandatory.count - 1) more" : "")
     }
     var body: some View {
-        Button { withAnimation(.merge) { model.selectedPlanID = item.id } } label: {
+        Button { model.selectedPlanID = item.id } label: {
             HStack(spacing: Gap.s) {
                 HStack(spacing: Gap.m) {
                     ProviderMark(provider: model.descriptor(item.plan.provider), size: 28)
@@ -236,13 +239,7 @@ struct ReplayChart: View {
                 let top = ReplayPlot.top(for: peak)
                 ReplayPlot(replay: replay, focus: focus, top: top, drawn: drawn)
                     .animation(still ? nil : .settle, value: top)
-                    .overlay {
-                        GeometryReader { proxy in
-                            Color.clear.contentShape(Rectangle()).onContinuousHover { phase in
-                                if case .active(let point) = phase { focus = ReplayPlot.index(at: point.x, in: proxy.size.width, of: replay.days.count) } else { focus = nil }
-                            }
-                        }
-                    }
+                    .onPointer { point, size in focus = point.flatMap { ReplayPlot.index(at: $0.x, in: size.width, of: replay.days.count) } }
                     .frame(height: 130)
                     .onAppear { withAnimation(still ? nil : .spring(duration: 0.9, bounce: 0.08)) { drawn = 1 } }
             }
@@ -277,7 +274,7 @@ private struct ReplayPlot: View, Animatable {
 
     var body: some View {
         Canvas { context, size in draw(&context, size) }
-            .accessibilityElement().accessibilityLabel("Your last 30 days on this plan").accessibilityValue(replay.summary).accessibilityChartDescriptor(self)
+            .accessibilityElement().accessibilityAddTraits(.isImage).accessibilityLabel("Your last 30 days on this plan").accessibilityValue(replay.summary).accessibilityChartDescriptor(self)
     }
 
     private func draw(_ context: inout GraphicsContext, _ size: CGSize) {

@@ -289,7 +289,8 @@ private typealias F = Fixture
         var policy = RefreshPolicy()
         #expect(Set(policy.due(now: F.now)) == Set(RefreshTask.allCases))
         for task in RefreshTask.allCases { policy.record(task, succeeded: true, at: F.now) }
-        #expect(policy.due(now: F.now.addingTimeInterval(30)).isEmpty)
+        #expect(policy.due(now: F.now.addingTimeInterval(29)).isEmpty)
+        #expect(policy.due(now: F.now.addingTimeInterval(30)) == [.claudeLimits])
         #expect(policy.due(now: F.now.addingTimeInterval(8 * 86_400)).contains(.market))
         #expect(!policy.isDue(.market, now: F.now.addingTimeInterval(6 * 86_400)))
     }

@@ -13,21 +13,32 @@ for variant in CommandLine.arguments.dropFirst(3) {
     start(["--demo"])
     let spot = [find("Overview", "StaticText"), find("Copilot Pro+, ₹", "Button"), find("Claude Pro, ₹", "Button"), find("Compare all", "Button")].compactMap { $0?.middle }
     guard spot.count == 4 else { print("something is missing", spot); process.terminate(); wait(1); continue }
-    var found: [Double: [String]] = [:], all: [Int] = [], done = 0; wait(1.5); _ = most()
-    for round in 0..<40 where process.isRunning {
-        let pause = waits[round % waits.count]
-        click(at: spot[0]); wait(0.5); click(at: spot[1]); wait(0.9); click(at: spot[2]); wait(pause); click(at: spot[3]); wait(0.75)
-        let numbers = most().split(separator: " ").compactMap { Int($0) }; done += 1
-        if numbers.count == 4 { all.append(numbers[0]); if numbers[0] >= 8 { found[pause, default: []].append("\\(numbers[0])/\\(numbers[1]) in \\(numbers[3]) ms") } }
+    wait(1.5); _ = most()
+    func report(_ what: String, _ all: [Int], _ done: Int) {
+        let sorted = all.sorted()
+        print("\\(what):", process.isRunning ? "alive" : "GONE", "after \\(done) rounds; passes middle \\(sorted.isEmpty ? 0 : sorted[sorted.count / 2]), most \\(sorted.last ?? 0); rounds with 20 or more: \\(all.filter { $0 >= 20 }.count), 30 or more: \\(all.filter { $0 >= 30 }.count), 60 or more: \\(all.filter { $0 >= 60 }.count)")
     }
-    if process.isRunning { kill(process.processIdentifier, SIGINFO); wait(0.3) }
-    let sorted = all.sorted()
-    print(process.isRunning ? "alive" : "GONE", "after \\(done) rounds; passes middle \\(sorted.isEmpty ? 0 : sorted[sorted.count / 2]), most \\(sorted.last ?? 0); rounds with 8 or more: \\(all.filter { $0 >= 8 }.count), 30 or more: \\(all.filter { $0 >= 30 }.count)")
-    for pause in waits { if let list = found[pause] { print("  \\(pause) s:", list.joined(separator: ", ")) } }
-    if process.isRunning { process.terminate() }; wait(1)
+    func turns(_ count: Int, _ what: String, _ round: (Int) -> Void) {
+        var all: [Int] = [], done = 0
+        for index in 0..<count where process.isRunning { round(index); let numbers = most().split(separator: " ").compactMap { Int($0) }; done += 1; if numbers.count == 4 { all.append(numbers[0]) } }
+        report(what, all, done)
+    }
+    // What ended the app before: a plan, another plan, and Alternatives while the ribbons still move
+    turns(50, "choosing, then Compare all") { round in
+        click(at: spot[0]); wait(0.5); click(at: spot[1]); wait(0.9); click(at: spot[2]); wait(waits[round % waits.count]); click(at: spot[3]); wait(0.75)
+    }
+    // Every screen after another, sooner than the last one has settled
+    let keys: [CGKeyCode] = [18, 19, 20, 21, 23, 22], pauses = [0.12, 0.2, 0.3, 0.42, 0.6]
+    turns(50, "hurrying through the screens") { round in
+        for step in 0..<6 { key(keys[(round * 5 + step * (round % 2 == 0 ? 1 : 5)) % 6], .maskCommand); wait(pauses[(round + step) % 5]) }
+    }
+    turns(25, "choosing, then any screen") { round in
+        key(18, .maskCommand); wait(0.45); click(at: spot[1 + round % 2]); wait(waits[round % 5] - 0.3); key(keys[1 + round % 5], .maskCommand); wait(0.5)
+    }
+    if process.isRunning { kill(process.processIdentifier, SIGINFO); wait(0.3); process.terminate() }; wait(1)
 }
 ''')
 P
 xcrun swiftc "$RUNNER_TEMP/hunt/main.swift" -o "$RUNNER_TEMP/hunt/hunt" || exit 1
 "$RUNNER_TEMP/hunt/hunt" "$PWD/dist/Agent ROI.app" "$PWD/tour/hunt" "$@" 2>&1 | cut -c1-900 | head -80; ls -la tour | tail -12
-for f in tour/loop-*.txt; do [ -s "$f" ] && { echo "== $f"; grep -n "Call graph" -A3 "$f" | head -4 | cut -c1-160; }; done; exit 0
+exit 0

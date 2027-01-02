@@ -188,54 +188,29 @@ private struct TokenTypes: View {
     }
 }
 
-/// Half a year at a glance. Dashed squares are days before tracking began.
+/// A year at a glance. Dashed squares are days before tracking began.
 private struct HeatmapSection: View {
     var usage: UsageAnalytics
     var measure: UsageView.Measure
-    @State private var hovered: Heatmap.Cell?
-    @State private var shown = false
+    @State private var hovered: Int?
+    @State private var wave = 0.0
     @Environment(\.accessibilityReduceMotion) private var still
-    private let cell: CGFloat = 15, gap: CGFloat = 4
 
     var body: some View {
         let map = Heatmap(days: usage.days, value: { measure.value($0.tokens) }, weeks: 52, now: Date())
         VStack(alignment: .leading, spacing: Gap.m) {
-            SectionHeader("Active days", caption) { legend }
+            SectionHeader("Active days", caption(map)) { legend }
             ScrollView(.horizontal, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 6) {
-                    ZStack(alignment: .topLeading) {
-                        ForEach(map.months) { label in Text(label.text).font(.small).foregroundStyle(Ink.tertiary).offset(x: CGFloat(label.column) * (cell + gap)) }
-                    }
-                    .frame(height: 14, alignment: .topLeading)
-                    HStack(alignment: .top, spacing: gap) {
-                        ForEach(0..<map.columns, id: \.self) { column in
-                            VStack(spacing: gap) { ForEach(map.cells.filter { $0.column == column }) { square($0) } }
-                                .opacity(shown ? 1 : 0).offset(y: shown ? 0 : 6)
-                                .animation(still ? nil : .smooth(duration: 0.4).delay(Double(column) * 0.008), value: shown)
-                        }
-                    }
-                }
+                DaySquares(map: map, hovered: hovered, wave: wave)
+                    .onPointer { point, _ in hovered = point.flatMap { DaySquares.cell(at: $0, in: map)?.day } }
             }
             .defaultScrollAnchor(.trailing)
         }
-        .onAppear { shown = true }
+        .onAppear { withAnimation(still ? nil : .linear(duration: 0.75)) { wave = 1 } }
     }
-    private var caption: String {
-        guard let hovered else { return usage.currentStreak > 1 ? "\(usage.currentStreak) days in a row" : "A stronger colour means a busier day" }
-        return "\(LocalClock.india.format(hovered.date, "EEEE d MMMM")): \(hovered.level == .unknown ? "not tracked" : hovered.value == 0 ? "no activity" : TokenFormat.string(hovered.value) + " tokens")"
-    }
-    private func square(_ day: Heatmap.Cell) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
-        return Group {
-            switch day.level {
-            case .unknown: shape.strokeBorder(Ink.hairline, style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-            case .none: shape.fill(Ink.text.opacity(0.06))
-            case .step(let step): shape.fill(Ink.heat[min(Ink.heat.count, max(1, step)) - 1])
-            }
-        }
-        .frame(width: cell, height: cell)
-        .scaleEffect(hovered?.day == day.day ? 1.25 : 1).animation(.touch, value: hovered?.day == day.day)
-        .onHover { if $0 { hovered = day } else if hovered?.day == day.day { hovered = nil } }
+    private func caption(_ map: Heatmap) -> String {
+        guard let day = hovered.flatMap({ hovered in map.cells.first { $0.day == hovered } }) else { return usage.currentStreak > 1 ? "\(usage.currentStreak) days in a row" : "A stronger colour means a busier day" }
+        return "\(LocalClock.india.format(day.date, "EEEE d MMMM")): \(day.level == .unknown ? "not tracked" : day.value == 0 ? "no activity" : TokenFormat.string(day.value) + " tokens")"
     }
     private var legend: some View {
         HStack(spacing: 4) {
@@ -247,35 +222,105 @@ private struct HeatmapSection: View {
     }
 }
 
+/// One drawing instead of 364 views, so the screen opens at once. The squares arrive in a wave from left to right.
+private struct DaySquares: View, Animatable {
+    var map: Heatmap
+    var hovered: Int?
+    var wave: Double
+    var animatableData: Double { get { wave } set { wave = newValue } }
+    private static let side: CGFloat = 15, pitch: CGFloat = 19, head: CGFloat = 20
+
+    static func cell(at point: CGPoint, in map: Heatmap) -> Heatmap.Cell? {
+        guard point.x >= 0, point.y >= head else { return nil }
+        let column = Int(point.x / pitch), row = Int((point.y - head) / pitch)
+        return map.cells.first { $0.column == column && $0.row == row }
+    }
+
+    var body: some View {
+        Canvas { context, _ in
+            for label in map.months { context.draw(Text(label.text).font(.small).foregroundStyle(Ink.tertiary), at: CGPoint(x: CGFloat(label.column) * Self.pitch, y: 0), anchor: .topLeading) }
+            for cell in map.cells {
+                // Each column starts a little after the one before it.
+                let arrival = min(1, max(0, (wave * Double(map.columns + 24) - Double(cell.column)) / 24)), isOver = cell.day == hovered
+                let origin = CGPoint(x: CGFloat(cell.column) * Self.pitch, y: Self.head + CGFloat(cell.row) * Self.pitch + 6 * (1 - arrival))
+                let square = CGRect(origin: origin, size: CGSize(width: Self.side, height: Self.side)).insetBy(dx: isOver ? -2 : 0, dy: isOver ? -2 : 0)
+                let shape = Path(roundedRect: square, cornerRadius: isOver ? 5 : 4)
+                context.opacity = arrival
+                switch cell.level {
+                case .unknown: context.stroke(Path(roundedRect: square.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 4), with: .color(Ink.hairline), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                case .none: context.fill(shape, with: .color(Ink.text.opacity(isOver ? 0.12 : 0.06)))
+                case .step(let step): context.fill(shape, with: .color(Ink.heat[min(Ink.heat.count, max(1, step)) - 1]))
+                }
+            }
+        }
+        .frame(width: CGFloat(map.columns) * Self.pitch, height: Self.head + 7 * Self.pitch)
+        .accessibilityElement().accessibilityAddTraits(.isImage).accessibilityLabel("Active days").accessibilityValue(summary)
+    }
+    private var summary: String {
+        let tracked = map.cells.filter { $0.level != .unknown }.count, active = map.cells.filter { $0.value > 0 }.count
+        return tracked == 0 ? "No days tracked yet" : "\(active) of \(Phrase.count(tracked, "tracked day"))"
+    }
+}
+
 /// When in the week work happens, in India time.
 private struct HourGrid: View {
     var usage: UsageAnalytics
-    private let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    @State private var hovered: HourSquares.Slot?
     var body: some View {
-        let top = max(1, usage.hours.flatMap { $0 }.max() ?? 1)
         VStack(alignment: .leading, spacing: Gap.m) {
-            SectionHeader("Hours", "Last 30 days, without cache reads, India time")
+            SectionHeader("Hours", caption)
             if usage.hasHours {
-                Grid(horizontalSpacing: 3, verticalSpacing: 3) {
-                    ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { day in
-                        GridRow {
-                            Text(names[day]).font(.small).foregroundStyle(Ink.tertiary).frame(width: 30, alignment: .leading)
-                            ForEach(0..<24, id: \.self) { hour in
-                                let value = usage.hours[day][hour]
-                                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(fill(Double(value) / Double(top))).frame(height: 18).frame(maxWidth: .infinity)
-                                    .help("\(names[day]) \(hour):00, \(value == 0 ? "no activity" : TokenFormat.string(value) + " tokens")")
-                            }
-                        }
-                    }
-                    GridRow {
-                        Text("").frame(width: 30)
-                        ForEach(0..<24, id: \.self) { hour in Text(hour % 6 == 0 ? "\(hour)" : " ").font(.small).foregroundStyle(Ink.tertiary).fixedSize().frame(maxWidth: .infinity, alignment: .leading) }
-                    }
-                }
+                HourSquares(hours: usage.hours, hovered: hovered).onPointer { point, size in hovered = point.flatMap { HourSquares.slot(at: $0, in: size) } }
             } else { Text("This source reports days, not hours.").font(.note).foregroundStyle(Ink.secondary) }
         }
     }
+    private var caption: String {
+        guard let hovered else { return "Last 30 days, without cache reads, India time" }
+        let value = usage.hours[hovered.day][hovered.hour]
+        return "\(HourSquares.names[hovered.day]) \(hovered.hour):00, \(value == 0 ? "no activity" : TokenFormat.string(value) + " tokens")"
+    }
+}
+
+private struct HourSquares: View {
+    struct Slot: Equatable { var day: Int, hour: Int }
+    /// Tokens by weekday, Sunday first, and hour.
+    var hours: [[Int]]
+    var hovered: Slot?
+    static let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    private static let order = [1, 2, 3, 4, 5, 6, 0], gutter: CGFloat = 33, pitch: CGFloat = 21, gap: CGFloat = 3, foot: CGFloat = 16
+
+    static func slot(at point: CGPoint, in size: CGSize) -> Slot? {
+        let row = Int(point.y / pitch), hour = Int((point.x - gutter) / ((size.width - gutter) / 24))
+        guard point.x >= gutter, point.y >= 0, order.indices.contains(row), 0..<24 ~= hour else { return nil }
+        return Slot(day: order[row], hour: hour)
+    }
+
+    var body: some View {
+        let top = Double(max(1, hours.joined().max() ?? 1))
+        Canvas { context, size in
+            let width = (size.width - Self.gutter) / 24
+            for (row, day) in Self.order.enumerated() {
+                let y = CGFloat(row) * Self.pitch
+                context.draw(Text(Self.names[day]).font(.small).foregroundStyle(Ink.tertiary), at: CGPoint(x: 0, y: y + (Self.pitch - Self.gap) / 2), anchor: .leading)
+                for hour in 0..<24 {
+                    let isOver = hovered == Slot(day: day, hour: hour), spread: CGFloat = isOver ? -1.5 : 0
+                    let square = CGRect(x: Self.gutter + CGFloat(hour) * width, y: y, width: width - Self.gap, height: Self.pitch - Self.gap).insetBy(dx: spread, dy: spread)
+                    context.fill(Path(roundedRect: square, cornerRadius: 3), with: .color(fill(Double(hours[day][hour]) / top)))
+                }
+            }
+            for hour in stride(from: 0, to: 24, by: 6) {
+                context.draw(Text("\(hour)").font(.small).foregroundStyle(Ink.tertiary), at: CGPoint(x: Self.gutter + CGFloat(hour) * width, y: size.height), anchor: .bottomLeading)
+            }
+        }
+        .frame(height: 7 * Self.pitch + Self.foot)
+        .accessibilityElement().accessibilityAddTraits(.isImage).accessibilityLabel("Hours").accessibilityValue(busiest)
+    }
     private func fill(_ share: Double) -> Color { share <= 0 ? Ink.text.opacity(0.06) : Ink.heat[min(4, Int((share.squareRoot() * 5).rounded(.down)))] }
+    private var busiest: String {
+        let slots = Self.order.flatMap { day in (0..<24).map { Slot(day: day, hour: $0) } }
+        guard let top = slots.max(by: { hours[$0.day][$0.hour] < hours[$1.day][$1.hour] }), hours[top.day][top.hour] > 0 else { return "No activity" }
+        return "Busiest on \(Self.names[top.day]) from \(top.hour):00"
+    }
 }
 
 private struct PeakSection: View {

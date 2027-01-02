@@ -82,6 +82,8 @@ struct Notice: Identifiable, Equatable {
     @ObservationIgnored private var pendingWrites = 0
     /// Counts recalculations, so a slow one can't replace a newer one.
     @ObservationIgnored private var calculation = 0
+    /// Something changed that the picture on screen doesn't show yet.
+    @ObservationIgnored private var isStale = false
     /// Changes when the account is swapped or erased. Work that started before is then thrown away, never mixed in.
     @ObservationIgnored private var account = 0
     @ObservationIgnored private var activity: NSObjectProtocol?
@@ -174,10 +176,10 @@ struct Notice: Identifiable, Equatable {
     // MARK: Derived picture
 
     /// Recomputes off the main thread. Only the newest request wins.
-    func refresh() { now = Date(); Task { await compute() } }
+    func refresh() { now = Date(); isStale = true; Task { if isStale { await compute() } } }
 
     private func compute() async {
-        calculation += 1
+        calculation += 1; isStale = false
         let current = calculation
         let coverage = Dictionary(grouping: connections.filter { $0.key != .claudeLimits && $0.value.state != .off }, by: { $0.key.provider }).compactMapValues { $0.first?.value.coverage }
         let input = Dashboard.Input(subscriptions: subscriptions, invoices: invoices, events: ledger.sorted, readings: readings, coverage: coverage, catalog: catalog, preferences: preferences, now: Date())
@@ -339,14 +341,14 @@ struct Notice: Identifiable, Equatable {
         now = Date()
         guard isLoaded, !isDemo else { return }
         for task in policy.due(now: Date()) where isEnabled(task) { await sync(task) }
-        if let made = dashboard?.now, Date().timeIntervalSince(made) > 600 { await compute() }
+        // What was just read may be worth an alert now, not at the next tick.
+        if isStale || dashboard.map({ Date().timeIntervalSince($0.now) > 600 }) == true { await compute() }
         await sendAlerts()
     }
     func syncEverything() {
         Task {
             let tasks = RefreshTask.allCases.filter { isEnabled($0) && $0 != .market }
             for task in tasks { await sync(task) }
-            // A limit that was just read may be worth an alert now, not at the next tick.
             await compute(); await sendAlerts()
             let failing = Connection.allCases.filter { connections[$0]?.state == .failed }
             if let first = failing.first { show(failing.count == 1 ? "\(first.title): \(connections[first]?.message ?? "couldn't sync")" : "\(Phrase.list(failing.map(\.title))) couldn't sync. Subscriptions says why.", .problem) }

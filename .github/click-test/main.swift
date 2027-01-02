@@ -133,6 +133,12 @@ func use(_ label: String, _ role: String? = "Button", _ what: String? = nil, at 
     check("\(label)\(what.map { ": " + $0 } ?? "")") { isTrue?() ?? (contents() != before) }
     wait(0.35)
 }
+/// Rests the pointer on a drawing, found by what it says about itself, and expects the words above it to follow.
+func point(at text: String, _ x: Double, _ y: Double, _ what: String, until isTrue: () -> Bool) {
+    guard let drawing = screen.first(where: { $0.role != "Heading" && $0.role != "StaticText" && $0.labels.contains { $0.contains(text) } }),
+          let node = reveal(drawing.labels[0], drawing.role) else { failed.append("find \(text)"); print("✗ \(what): no drawing says \(text)"); return }
+    move(to: CGPoint(x: node.frame.minX + node.frame.width * x, y: node.frame.minY + node.frame.height * y)); check(what, isTrue)
+}
 func open(_ title: String) {
     if let row = find(title, "StaticText") { click(at: row.middle) }
     check("\(title) opens from the sidebar") { find(title == "Overview" ? "Right now" : title, "Heading") != nil }; wait(0.5)
@@ -207,6 +213,8 @@ open("Overview"); use("Compare all", until: { find("Alternatives", "Heading") !=
 print("— Usage")
 open("Usage"); everythingIsNamed("Usage"); picture("usage")
 for name in ["7 days", "90 days", "30 days", "Claude", "Copilot", "Cursor", "Everything", "Without cache reads", "All tokens", "Show table", "Show chart"] { use(name) }
+point(at: "tracked day", 0.95, 0.5, "the heatmap names the day under the pointer") { screen.contains { $0.labels.contains { $0.range(of: #"day \d+ \w+: .*(tokens|no activity)"#, options: .regularExpression) != nil } } }
+point(at: "Busiest on", 0.5, 0.2, "the hours name the hour under the pointer") { screen.contains { $0.labels.contains { $0.range(of: #"^\w{3} \d+:00, .*(tokens|no activity)"#, options: .regularExpression) != nil } } }
 
 print("— Subscriptions")
 open("Subscriptions"); everythingIsNamed("Subscriptions"); picture("subscriptions")
@@ -225,6 +233,7 @@ open("Alternatives"); everythingIsNamed("Alternatives"); picture("alternatives")
 for name in ["All paid", "Free", "Within ₹4,954"] { use(name) }
 for name in ["Sort by a month", "Sort by you save", "Sort by plan"] { use(name, until: { value(name, "Button") == "Sorted" }) }
 for plan in ["Claude Pro, ", "Copilot Pro+, "] { use(plan) }; picture("alternatives-plan")
+point(at: "Credits would have", 0.9, 0.5, "the replay names the day under the pointer") { shows("of the month's allowance used so far") }; picture("alternatives-replay")
 use("Double", until: { value("Workload", "Slider") == "2" }); use("Current", until: { value("Workload", "Slider") == "1" })
 use("Features"); picture("alternatives-features"); use("Advice"); picture("alternatives-advice"); use("Compare")
 

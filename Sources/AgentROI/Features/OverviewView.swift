@@ -43,7 +43,8 @@ struct OverviewView: View {
 /// Follows the chosen plan and the workload by itself, so moving the slider redraws the ribbons and not the whole screen.
 private struct ChosenMerger: View {
     @Environment(AppModel.self) private var model
-    var body: some View { MergerView(sources: sources, target: target) }
+    // Only a new choice glides. The workload slider is followed directly.
+    var body: some View { MergerView(sources: sources, target: target).animation(.merge, value: model.selectedPlanID) }
 
     private var sources: [MergerSource] {
         model.subscriptions.filter { $0.isActive && $0.sponsor == .personal }.compactMap { item in
@@ -82,7 +83,10 @@ private struct AnswerHeader: View {
 private struct PlanDock: View {
     @Environment(AppModel.self) private var model
     var report: Report
-    @Namespace private var space
+    private struct Chosen: PreferenceKey {
+        static var defaultValue: Anchor<CGRect>? { nil }
+        static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+    }
 
     private var choices: [PlanEvaluation] {
         let order: [Verdict] = [.covers, .coversWithExtra, .trialNeeded, .falls, .missingFeature]
@@ -98,7 +102,11 @@ private struct PlanDock: View {
             pill(nil)
             Rectangle().fill(Ink.hairline).frame(width: 1, height: 26)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2) { ForEach(choices) { pill($0) } }.padding(.trailing, Gap.l)
+                HStack(spacing: 2) { ForEach(choices) { pill($0) } }
+                    .backgroundPreferenceValue(Chosen.self) { anchor in
+                        GeometryReader { proxy in ZStack { if let anchor { Highlight(frame: proxy[anchor]).transition(.opacity) } }.animation(.settle, value: anchor == nil) }
+                    }
+                    .padding(.trailing, Gap.l)
             }
             .mask { HStack(spacing: 0) { Rectangle(); LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 28) } }
             Button("Compare all") { model.screen = .alternatives }.buttonStyle(QuietButtonStyle())
@@ -110,9 +118,7 @@ private struct PlanDock: View {
     private func pill(_ evaluation: PlanEvaluation?) -> some View {
         // Asks for the plan and not its evaluation, which changes with every step of the workload slider.
         let isOn = evaluation.map { $0.id == model.selectedPlanID } ?? (model.catalog.plan(model.selectedPlanID) == nil)
-        return Button {
-            withAnimation(.merge) { model.selectedPlanID = evaluation?.id ?? AppModel.today }
-        } label: {
+        return Button { model.selectedPlanID = evaluation?.id ?? AppModel.today } label: {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     if let evaluation { Image(systemName: evaluation.verdict.symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(evaluation.verdict.color) }
@@ -121,13 +127,33 @@ private struct PlanDock: View {
                 Text(INRFormat.string(evaluation?.cost?.total ?? model.dashboard?.spend.monthly ?? 0)).font(.figure(11, .medium)).foregroundStyle(Ink.secondary)
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .background { if isOn { RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Ink.blue.opacity(0.18)).overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Ink.blue.opacity(0.55), lineWidth: 1)).matchedGeometryEffect(id: "choice", in: space) } }
+            .anchorPreference(key: Chosen.self, value: .bounds) { isOn && evaluation != nil ? $0 : nil }
+            .background { if evaluation == nil { GeometryReader { Highlight(frame: CGRect(origin: .zero, size: $0.size)) }.opacity(isOn ? 1 : 0).animation(.settle, value: isOn) } }
             .contentShape(Rectangle())
             .fixedSize()
         }
         .buttonStyle(.bare)
         .help(evaluation.map { "\($0.plan.name): \($0.verdict.title.lowercased())" } ?? "What you pay today")
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// One highlight for the whole row, drawn behind it. As a part of each button it was taken out and put back with every
+/// choice, and all the labels it passed were laid out again on every frame.
+private struct Highlight: View {
+    var frame: CGRect
+    private struct Outline: Shape {
+        var frame: CGRect
+        var radius: CGFloat
+        var animatableData: CGRect.AnimatableData { get { frame.animatableData } set { frame.animatableData = newValue } }
+        func path(in rect: CGRect) -> Path { Path(roundedRect: frame, cornerRadius: radius, style: .continuous) }
+    }
+    var body: some View {
+        ZStack {
+            Outline(frame: frame, radius: 15).fill(Ink.blue.opacity(0.18))
+            Outline(frame: frame.insetBy(dx: 0.5, dy: 0.5), radius: 14.5).stroke(Ink.blue.opacity(0.55), lineWidth: 1)
+        }
+        .animation(.settle, value: frame).allowsHitTesting(false)
     }
 }
 
@@ -178,6 +204,8 @@ private struct SelectedPlanFacts: View {
                 CapabilityChanges(evaluation: evaluation)
                     .id(evaluation.id).transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity))
             }
+            // Room for two rows of changes, so that what follows stays where it is from plan to plan.
+            .frame(minHeight: 104, alignment: .topLeading).animation(.settle, value: evaluation.id)
         } else {
             Text("Pick a plan above to see what it would cost, save and change.").font(.system(size: 13)).foregroundStyle(Ink.secondary)
         }
@@ -370,7 +398,7 @@ private struct Suggestions: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { Hairline() }
                     RecommendationRow(item: item) {
-                        if let plan = item.planID, report.evaluation(plan) != nil { withAnimation(.merge) { model.selectedPlanID = plan }; if item.kind != .retain && item.kind != .underused { model.screen = .alternatives } }
+                        if let plan = item.planID, report.evaluation(plan) != nil { model.selectedPlanID = plan; if item.kind != .retain && item.kind != .underused { model.screen = .alternatives } }
                     }
                 }
             }

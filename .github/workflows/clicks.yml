@@ -14,10 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: one, os: macos-15, trials: "views,trace views,t-none" }
-          - { name: two, os: macos-15, trials: "views,enter views,m-none" }
-          - { name: three, os: macos-15, trials: "views,d-host views,x-match" }
-          - { name: four, os: macos-26, trials: "views,trace views,enter" }
+          - { name: one, os: macos-15, trials: "now" }
+          - { name: two, os: macos-15, trials: "bare" }
     steps:
       - uses: actions/checkout@v6
       - run: python3 .github/tour/trial.py && bash scripts/build-app.sh

@@ -36,7 +36,7 @@ defaults read com.apple.ncprefs 2>/dev/null | grep -iE -A12 "agentroi" | head -2
 # With the app in the background, as when someone works in another app
 osascript -e 'tell application "Finder" to activate'; sleep 1; command=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.claude/settings.json')))['statusLine']['command'])"); now=$(date +%s)
 echo "{\"rate_limits\":{\"five_hour\":{\"used_percentage\":94,\"resets_at\":$((now+5000))},\"seven_day\":{\"used_percentage\":91,\"resets_at\":$((now+200000))}}}" | sh -c "$command"
-for i in $(seq 1 90); do AX_PID=$center "$ax" tree Nothing | grep -a "NotificationCenter" | grep -ai "claude\|limit" | cut -c1-260 | grep . && break; sleep 0.5; done; shot notify-3-background; tail -8 "$out/app.log" | cut -c1-300
+for i in $(seq 1 110); do [ "$(grep -c 'SETTINGS' "$out/app.log")" -ge 2 ] && { echo "second alert after about $((i / 2)) s"; break; }; sleep 0.5; done; for i in $(seq 1 10); do AX_PID=$center "$ax" tree Nothing | grep -a "NotificationCenter" | grep -ai "claude\|limit" | cut -c1-260 | grep . && break; sleep 0.5; done; shot notify-3-background; tail -8 "$out/app.log" | cut -c1-300
 # Pressing the banner should bring the app to the front on the right screen
 "$ax" key 13 cmd; sleep 1
 [ -n "$center" ] && { AX_PID=$center "$ax" banner "limit" | head -3; sleep 2.5; "$ax" front; says "Heading" 3; shot notify-3-pressed; "$ax" key 43 cmd; sleep 1; }

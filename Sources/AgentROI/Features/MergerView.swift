@@ -95,10 +95,9 @@ private struct MergerStage: View, Animatable {
             let tint = Color(.sRGB, red: flow[4], green: flow[5], blue: flow[6])
             ZStack(alignment: .topLeading) {
                 RibbonCanvas(ribbons: geometry.ribbons, sourceColors: sources.map(\.color), tint: tint, merge: input.merge, glow: min(1, max(0, flow[3])), isFlowing: isFlowing)
-                ForEach(Array(sources.enumerated()), id: \.element.id) { index, source in
-                    if index < geometry.sourceAnchors.count { sourceLabel(source, amount: input.sources[index]).position(x: (leading - 14) / 2, y: geometry.sourceAnchors[index].y) }
-                }
-                lens(input).frame(width: geometry.lens.width, height: geometry.lens.height)
+                SourceLabels(sources: sources, amounts: input.sources, heights: geometry.sourceAnchors.map(\.y), width: leading - 14).equatable()
+                LensFigures(input: input, name: target?.name ?? "").floatingGlass(radius: 34)
+                    .frame(width: geometry.lens.width, height: geometry.lens.height)
                     .keyframeAnimator(initialValue: Breath(), trigger: pulse) { lens, breath in
                         lens.overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(tint.opacity(breath.light), lineWidth: 1.5)).scaleEffect(breath.scale)
                     } keyframes: { _ in
@@ -113,74 +112,93 @@ private struct MergerStage: View, Animatable {
                         }
                     }
                     .position(x: geometry.lens.midX, y: geometry.lens.midY)
-                outcome(input, geometry, width: proxy.size.width)
+                OutcomeFigures(input: input, name: target?.name ?? "", isCeiling: target?.isCeiling == true, savings: geometry.savingsAnchor.y, plan: geometry.planAnchor.y, extra: geometry.extraAnchor.y)
+                    .frame(width: trailing - 12, height: proxy.size.height).position(x: proxy.size.width - trailing / 2 + 6, y: proxy.size.height / 2)
             }
         }
     }
+}
 
-    /// Plain text on purpose: the whole stage is already animating, and a figure with its own animation would trail behind it.
-    private func rupees(_ value: Double) -> Text { Text(INRFormat.string(Decimal(value).rounded(0))) }
-
-    private func sourceLabel(_ source: MergerSource, amount: Double) -> some View {
-        VStack(alignment: .trailing, spacing: 1) {
-            Text(source.name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text).lineLimit(1)
-            rupees(amount).font(.figure(12, .medium)).foregroundStyle(Ink.secondary)
+/// These stand still while an alternative is tried on, so they are only laid out when the subscriptions change.
+private struct SourceLabels: View, Equatable {
+    var sources: [MergerSource]
+    var amounts: [Double]
+    var heights: [CGFloat]
+    var width: CGFloat
+    var body: some View {
+        ForEach(Array(sources.enumerated()), id: \.element.id) { index, source in
+            if index < heights.count {
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(source.name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text).lineLimit(1)
+                    Text(rupees(amounts[index])).font(.figure(12, .medium)).foregroundStyle(Ink.secondary)
+                }
+                .frame(width: width, alignment: .trailing).position(x: width / 2, y: heights[index])
+            }
         }
-        .frame(width: leading - 14, alignment: .trailing)
     }
+}
 
-    private func lens(_ input: MergerInput) -> some View {
-        let m = input.merge
-        return VStack(spacing: 0) {
-            ZStack {
-                // One caption leaves before the other arrives.
-                Text("You pay now").opacity(1 - ease(m / 0.4)).offset(y: -6 * ease(m / 0.4))
-                Text("With \(target?.name ?? "")").lineLimit(1).opacity(ease((m - 0.5) / 0.5)).offset(y: 6 - 6 * ease((m - 0.5) / 0.5))
-            }
-            .font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.secondary)
-            rupees(input.shownTotal).font(.figure(46)).foregroundStyle(Ink.text).lineLimit(1).minimumScaleFactor(0.6)
-            HStack(spacing: 4) {
-                Text("a month ·")
-                rupees(input.shownTotal * 12)
-                Text("a year")
-            }
-            .font(.system(size: 12).monospacedDigit()).foregroundStyle(Ink.secondary).lineLimit(1).minimumScaleFactor(0.8)
+private func rupees(_ value: Double) -> String { INRFormat.string(Decimal(value).rounded(0)) }
+
+/// The total in the middle. It changes on every frame while the ribbons merge, so it is drawn instead of laid out.
+private struct LensFigures: View {
+    var input: MergerInput
+    var name: String
+    var body: some View {
+        Canvas { context, size in
+            let m = input.merge, x = size.width / 2, y = size.height / 2, width = size.width - 36
+            func caption(_ text: String) -> Text { Text(text).font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.secondary) }
+            // One caption leaves before the other arrives.
+            let leaving = ease(m / 0.4), arriving = ease((m - 0.5) / 0.5)
+            context.write([caption("You pay now")], at: CGPoint(x: x, y: y - 35 - 6 * leaving), width: width, isCentred: true, opacity: 1 - leaving)
+            context.write([caption("With \(name)")], at: CGPoint(x: x, y: y - 29 - 6 * arriving), width: width, isCentred: true, opacity: arriving)
+            context.write([Text(rupees(input.shownTotal)).font(.figure(46)).foregroundStyle(Ink.text)], at: CGPoint(x: x, y: y), width: width, isCentred: true)
+            context.write([Text("a month · \(rupees(input.shownTotal * 12)) a year").font(.system(size: 12).monospacedDigit()).foregroundStyle(Ink.secondary)], at: CGPoint(x: x, y: y + 35), width: width, isCentred: true)
         }
-        .padding(.horizontal, 18)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .floatingGlass(radius: 34)
     }
+}
 
-    @ViewBuilder private func outcome(_ input: MergerInput, _ geometry: MergerGeometry, width: CGFloat) -> some View {
-        let saved = input.shownSaving, x = width - trailing / 2 + 6, columnWidth = trailing - 12
-        Group {
-            if saved > 0.5 {
-                outcomeLabel(saved, target?.isCeiling == true ? "saved a month, at most" : "saved a month", yearly: true, color: Ink.mint, size: 26)
-                    .frame(width: columnWidth, alignment: .leading).position(x: x, y: geometry.savingsAnchor.y)
-            } else if saved < -0.5 {
-                outcomeLabel(-saved, "more a month", yearly: true, color: Ink.amber, size: 26)
-                    .frame(width: columnWidth, alignment: .leading).position(x: x, y: geometry.savingsAnchor.y)
+/// What the alternative saves, costs and adds, beside the ribbons that carry it.
+private struct OutcomeFigures: View {
+    var input: MergerInput
+    var name: String
+    var isCeiling: Bool
+    var savings: CGFloat, plan: CGFloat, extra: CGFloat
+    var body: some View {
+        Canvas { context, size in
+            let saved = input.shownSaving, opacity = ease((input.merge - 0.45) / 0.55)
+            func small(_ text: String) -> Text { Text(text).font(.note).foregroundStyle(Ink.secondary) }
+            func figure(_ text: String) -> Text { Text(text).font(.figure(12, .medium)).foregroundStyle(Ink.secondary) }
+            if abs(saved) > 0.5 {
+                let caption = saved < 0 ? "more a month" : isCeiling ? "saved a month, at most" : "saved a month"
+                context.write([Text(rupees(abs(saved))).font(.figure(26)).foregroundStyle(saved < 0 ? Ink.amber : Ink.mint), small(caption), figure("\(rupees(abs(saved) * 12)) a year")], at: CGPoint(x: 0, y: savings), width: size.width, opacity: opacity)
             }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(target?.name ?? "").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text).lineLimit(1)
-                rupees(input.shownPlan).font(.figure(12, .medium)).foregroundStyle(Ink.secondary)
-            }
-            .frame(width: columnWidth, alignment: .leading).position(x: x, y: geometry.planAnchor.y)
+            context.write([Text(name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text), figure(rupees(input.shownPlan))], at: CGPoint(x: 0, y: plan), width: size.width, opacity: opacity)
             if input.shownExtra > 0.5 {
-                outcomeLabel(input.shownExtra, "expected extra usage", yearly: false, color: Ink.amber, size: 17)
-                    .frame(width: columnWidth, alignment: .leading).position(x: x, y: geometry.extraAnchor.y)
+                context.write([Text(rupees(input.shownExtra)).font(.figure(17)).foregroundStyle(Ink.amber), small("expected extra usage")], at: CGPoint(x: 0, y: extra), width: size.width, opacity: opacity)
             }
         }
-        .opacity(ease((input.merge - 0.45) / 0.55))
     }
+}
 
-    private func outcomeLabel(_ amount: Double, _ caption: String, yearly: Bool, color: Color, size: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            rupees(amount).font(.figure(size)).foregroundStyle(color)
-            Text(caption).font(.note).foregroundStyle(Ink.secondary)
-            if yearly {
-                HStack(spacing: 4) { rupees(amount * 12); Text("a year") }.font(.figure(12, .medium)).foregroundStyle(Ink.secondary)
-            }
+private extension GraphicsContext {
+    /// Lines of text under each other, with the point in the middle of their height. A line too long for its column shrinks.
+    func write(_ lines: [Text], at point: CGPoint, width: CGFloat, isCentred: Bool = false, opacity: Double = 1) {
+        guard opacity > 0.01 else { return }
+        let set = lines.map { line in
+            let text = resolve(line)
+            return (text: text, size: text.measure(in: CGSize(width: 4_000, height: 400)))
+        }
+        var top = point.y - (set.reduce(0) { $0 + $1.size.height } + CGFloat(set.count - 1)) / 2
+        for line in set {
+            let fit = min(1, width / max(1, line.size.width)), left = isCentred ? point.x - line.size.width * fit / 2 : point.x
+            var context = self
+            // On whole pixels, so text at rest is sharp.
+            context.translateBy(x: (left * 2).rounded() / 2, y: (top * 2 + line.size.height * (1 - fit)).rounded() / 2)
+            context.scaleBy(x: fit, y: fit)
+            context.opacity = opacity
+            context.draw(line.text, at: .zero, anchor: .topLeading)
+            top += line.size.height + 1
         }
     }
 }

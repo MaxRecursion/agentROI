@@ -47,7 +47,7 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(.smooth(duration: 0.35), value: model.screen)
             }
-            .background(Ink.window)
+            .background(Ink.window).background { CalmWindow().accessibilityHidden(true).allowsHitTesting(false) }
         }
         .navigationSplitViewStyle(.balanced)
     }
@@ -63,6 +63,34 @@ struct RootView: View {
         }
     }
 }
+
+/// Keeps moving pages from upsetting the window they are in.
+///
+/// AppKit asked for a page's smallest, ideal and largest size whenever something on it moved, and that took longer than
+/// drawing it. The window sets its own limits, so a page has none to give.
+///
+/// It also ends the app when a window needs more layout passes in a row than it has views. SwiftUI draws a page with a
+/// few dozen views, and on macOS 15 opening a screen while the last one was still moving could take that many passes.
+/// Empty views raise the limit and cost nothing.
+private struct CalmWindow: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Ballast() }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    private final class Ballast: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil else { return }
+            if subviews.isEmpty { for _ in 0..<400 { addSubview(NSView()) } }
+            var next = superview
+            while let view = next {
+                if let page = view as? any SizedPage { page.sizingOptions = []; return }
+                next = view.superview
+            }
+        }
+    }
+}
+@MainActor private protocol SizedPage: NSView { var sizingOptions: NSHostingSizingOptions { get set } }
+extension NSHostingView: SizedPage {}
 
 private struct Sidebar: View {
     @Environment(AppModel.self) private var model

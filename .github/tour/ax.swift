@@ -67,6 +67,10 @@ case "click", "press", "rawclick":
     guard let e = arguments.count > 2 ? find(arguments[1], arguments[2]) : find(arguments[1], "AXButton") ?? find(arguments[1], "AXCheckBox") ?? find(arguments[1]) else { print("no element \(arguments[1])"); exit(2) }
     let r = frame(e)
     if arguments[0] == "press" { print("press \(arguments[1]):", AXUIElementPerformAction(e, kAXPressAction as CFString).rawValue) } else { click(CGPoint(x: r.midX, y: r.midY), counted: arguments[0] == "click"); print("\(arguments[0]) \(arguments[1]) at \(Int(r.midX)),\(Int(r.midY))") }
+case "at":
+    // at <x> <y>: one click that asks the app nothing
+    let n = arguments.dropFirst().compactMap(Double.init), source = CGEventSource(stateID: .hidSystemState)
+    for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] { let m = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: CGPoint(x: n[0], y: n[1]), mouseButton: .left); if type != .mouseMoved { m?.setIntegerValueField(.mouseEventClickState, value: 1) }; m?.post(tap: .cghidEventTap); usleep(40_000) }
 case "drag":
     // drag <label> <from share> <to share>: slow enough to see every frame
     guard let e = find(arguments[1], "AXSlider") else { print("no slider"); exit(2) }

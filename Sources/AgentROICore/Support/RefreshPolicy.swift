@@ -4,7 +4,7 @@ public enum RefreshTask: String, Codable, CaseIterable, Sendable, CodingKeyRepre
     case claudeLimits, claudeUsage, watchedFolder, codex, copilot, exchangeRate, market
     public var interval: TimeInterval {
         switch self {
-        case .claudeLimits: 60
+        case .claudeLimits: 30
         case .claudeUsage, .watchedFolder: 300
         case .codex: 1_800
         case .copilot: 3_600
