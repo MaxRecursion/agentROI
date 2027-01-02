@@ -129,17 +129,19 @@ private struct PriceHistory: View {
                 Picker("Plan", selection: Binding(get: { id }, set: { planID = $0 })) { ForEach(plans) { Text($0.name).tag(String?.some($0.id)) } }.labelsHidden().frame(width: width < 860 ? 140 : 180, alignment: .trailing)
             }
             if main.count > 1 {
-                Chart {
-                    ForEach(main) { record in
-                        LineMark(x: .value("Date", record.observedAt), y: .value("Price", record.price.money.amount.double)).interpolationMethod(.stepEnd).foregroundStyle(Ink.blue).lineStyle(StrokeStyle(lineWidth: 2))
-                        PointMark(x: .value("Date", record.observedAt), y: .value("Price", record.price.money.amount.double)).foregroundStyle(Ink.blue).symbolSize(50)
+                Drawing(animation: .easeOut(duration: 0.8)) { drawn in
+                    Chart {
+                        ForEach(main) { record in
+                            LineMark(x: .value("Date", record.observedAt), y: .value("Price", record.price.money.amount.double)).interpolationMethod(.stepEnd).foregroundStyle(Ink.blue).lineStyle(StrokeStyle(lineWidth: 2))
+                            PointMark(x: .value("Date", record.observedAt), y: .value("Price", record.price.money.amount.double)).foregroundStyle(Ink.blue).symbolSize(50)
+                        }
+                        if let last = main.last { LineMark(x: .value("Date", Date()), y: .value("Price", last.price.money.amount.double)).interpolationMethod(.stepEnd).foregroundStyle(Ink.blue) }
                     }
-                    if let last = main.last { LineMark(x: .value("Date", Date()), y: .value("Price", last.price.money.amount.double)).interpolationMethod(.stepEnd).foregroundStyle(Ink.blue) }
+                    .chartYScale(domain: .automatic(includesZero: true))
+                    .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { value in AxisValueLabel { if let date = value.as(Date.self) { Text(LocalClock.india.format(date, "d MMM")).font(.small).foregroundStyle(Ink.tertiary) } } } }
+                    .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in AxisGridLine().foregroundStyle(Ink.hairline); AxisValueLabel { if let amount = value.as(Double.self) { Text("\(main[0].price.money.currency.symbol)\(Int(amount))").font(.small).foregroundStyle(Ink.tertiary) } } } }
+                    .frame(height: 130).mask { Rectangle().scaleEffect(x: drawn, anchor: .leading) }
                 }
-                .chartYScale(domain: .automatic(includesZero: true))
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { value in AxisValueLabel { if let date = value.as(Date.self) { Text(LocalClock.india.format(date, "d MMM")).font(.small).foregroundStyle(Ink.tertiary) } } } }
-                .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in AxisGridLine().foregroundStyle(Ink.hairline); AxisValueLabel { if let amount = value.as(Double.self) { Text("\(main[0].price.money.currency.symbol)\(Int(amount))").font(.small).foregroundStyle(Ink.tertiary) } } } }
-                .frame(height: 130)
             } else { Text("One price recorded so far. A chart appears after it changes.").font(.note).foregroundStyle(Ink.secondary) }
             ForEach(records.reversed().prefix(6)) { record in
                 HStack(spacing: Gap.s) {

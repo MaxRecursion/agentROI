@@ -290,10 +290,12 @@ public struct Evaluator: Sendable {
             return Replay(days: days, isCumulative: true, runsOut: runsOut, summary: (runsOut.map { "Credits would have run out on \(clock.format($0, "d MMM"))." } ?? "Credits would have lasted all 30 days.") + partial)
         case .relative(let family, let weekly, let fiveHour):
             guard let current = currentPlans[plan.provider], case .relative(family, let nowWeekly, let nowFive) = current.allowance, !readings.isEmpty else { break }
+            // Worked out once: dividing decimals for every reading took most of the time this needs.
+            let weeklyRatio = (nowWeekly / weekly).double, fiveRatio = fiveHour.flatMap { target in nowFive.map { ($0 / target).double } }
             var peaks: [Int: Double] = [:]
             for reading in readings where reading.provider == plan.provider {
                 let day = clock.dayIndex(reading.observedAt)
-                let ratio: Double? = reading.window == .weekly ? (nowWeekly / weekly).double : reading.window == .fiveHour ? fiveHour.flatMap { target in nowFive.map { ($0 / target).double } } : nil
+                let ratio = reading.window == .weekly ? weeklyRatio : reading.window == .fiveHour ? fiveRatio : nil
                 if let ratio { peaks[day] = max(peaks[day] ?? 0, reading.usedPercent / 100 * ratio * scale) }
             }
             guard !peaks.isEmpty else { break }

@@ -47,7 +47,7 @@ struct AlternativesView: View {
     }
 
     private func compare(_ dashboard: Dashboard, _ width: CGFloat) -> some View {
-        let detail: CGFloat = width >= 1_000 ? 400 : 300, table = width - detail - 3 * Gap.l
+        let side: CGFloat = (width >= 1_000 ? 400 : 300) + 2 * Gap.l, table = width - side - Gap.l
         let columns: Set<Column> = table >= 540 ? [.price, .saving, .use] : table >= 460 ? [.price, .saving] : [.price]
         // With no plan chosen, the first one for today's workload stays open while the slider moves.
         let rows = rows(dashboard, scale: model.scale), chosen = model.catalog.plan(model.selectedPlanID)?.id ?? self.rows(dashboard, scale: 1).first?.id
@@ -56,7 +56,7 @@ struct AlternativesView: View {
             HStack(alignment: .bottom, spacing: Gap.l) {
                 SegmentBar(options: [(Scope.budget, "Within \(INRFormat.string(model.preferences.budget))"), (.paid, "All paid"), (.free, "Free")], selection: $scope)
                 Spacer(minLength: 0)
-                WorkloadControl().frame(width: detail + 2 * Gap.l)
+                Room(width: side) { WorkloadControl() }
             }
             HStack(alignment: .top, spacing: Gap.l) {
                 VStack(spacing: 0) {
@@ -64,17 +64,20 @@ struct AlternativesView: View {
                     if rows.isEmpty { EmptyNote(symbol: "line.3.horizontal.decrease", title: "No plan fits this filter", text: "Try All paid, or raise the budget in Settings.") }
                     ForEach(rows) { row in
                         Hairline()
-                        PlanRow(item: row, isSelected: selected?.id == row.id, columns: columns).equatable().sealed()
+                        // On top of its space for the same reason as `Room`.
+                        Color.clear.frame(height: PlanRow.height).overlay { PlanRow(item: row, isSelected: selected?.id == row.id, columns: columns).equatable() }
                     }
                 }
                 .frame(maxWidth: .infinity).animation(.settle, value: rows.map(\.id))
-                ZStack(alignment: .topLeading) {
-                    if let selected {
-                        PlanDetail(evaluation: selected, dashboard: dashboard).id(selected.id)
-                            .transition(.opacity.combined(with: .offset(x: 10))).frame(width: detail, alignment: .topLeading).panel()
+                Room(width: side) {
+                    ZStack(alignment: .topLeading) {
+                        if let selected {
+                            PlanDetail(evaluation: selected, dashboard: dashboard).id(selected.id)
+                                .transition(.opacity.combined(with: .offset(x: 10))).frame(width: side - 2 * Gap.l, alignment: .topLeading).panel()
+                        }
                     }
+                    .animation(.settle, value: selected?.id)
                 }
-                .animation(.settle, value: selected?.id)
             }
             .animation(.settle, value: selected?.id).animation(.settle, value: order).animation(.settle, value: scope)
         }
@@ -83,9 +86,9 @@ struct AlternativesView: View {
     private func header(_ columns: Set<Column>) -> some View {
         HStack(spacing: Gap.s) {
             column("Plan", .fit).frame(maxWidth: .infinity, alignment: .leading)
-            column("A month", .price).frame(width: 86, alignment: .trailing)
-            if columns.contains(.saving) { column("You save", .saving).frame(width: 86, alignment: .trailing) }
-            if columns.contains(.use) { column("Limit use", .use).frame(width: 104, alignment: .trailing) }
+            column("A month", .price).frame(width: PlanRow.width(.price), alignment: .trailing)
+            if columns.contains(.saving) { column("You save", .saving).frame(width: PlanRow.width(.saving), alignment: .trailing) }
+            if columns.contains(.use) { column("Limit use", .use).frame(width: PlanRow.width(.use), alignment: .trailing) }
         }
         .padding(.horizontal, Gap.m).padding(.bottom, Gap.s)
     }
@@ -99,6 +102,8 @@ struct AlternativesView: View {
 }
 
 private struct PlanRow: View, Equatable {
+    static let height: CGFloat = 53
+    static func width(_ column: AlternativesView.Column) -> CGFloat { column == .use ? 104 : 86 }
     @Environment(AppModel.self) private var model
     let item: PlanEvaluation
     let isSelected: Bool
@@ -130,15 +135,15 @@ private struct PlanRow: View, Equatable {
                     Text(item.cost.map { INRFormat.string($0.total) } ?? "–").font(.figure(13.5)).foregroundStyle(Ink.text)
                     if let extra = item.extraMonthly, extra > 0 { Text("+ \(INRFormat.string(extra))").font(.figure(11, .medium)).foregroundStyle(Ink.amber) }
                 }
-                .frame(width: 86, alignment: .trailing)
-                if columns.contains(.saving) { saving.frame(width: 86, alignment: .trailing) }
+                .frame(width: Self.width(.price), alignment: .trailing)
+                if columns.contains(.saving) { saving.frame(width: Self.width(.saving), alignment: .trailing) }
                 if columns.contains(.use) { VStack(alignment: .trailing, spacing: 4) {
                     Text(use).font(.figure(12, .medium)).foregroundStyle(item.utilisation == nil ? Ink.tertiary : Ink.text)
                     Meter(share: item.utilisation, color: item.utilisation.map { levelColor($0, base: Ink.blue) } ?? Ink.blue, height: 4).frame(width: 84)
                 }
-                .frame(width: 104, alignment: .trailing) }
+                .frame(width: Self.width(.use), alignment: .trailing) }
             }
-            .padding(.horizontal, Gap.m).padding(.vertical, 10)
+            .padding(.horizontal, Gap.m).frame(height: Self.height)
             .background(isSelected ? Ink.blue.opacity(0.13) : Ink.text.opacity(isOver ? 0.04 : 0), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .contentShape(Rectangle())
         }
@@ -216,7 +221,7 @@ private struct PlanDetail: View {
             ReplayChart(replay: dashboard.evaluator.replay(evaluation.plan, scale: model.scale))
             Hairline()
             CapabilityChanges(evaluation: evaluation)
-            if !evaluation.verdict.isProven && evaluation.verdict != .missingFeature { TrialGuide(steps: dashboard.evaluator.trial(for: evaluation)) }
+            if !evaluation.verdict.isProven && evaluation.verdict != .missingFeature { TrialGuide { dashboard.evaluator.trial(for: evaluation) } }
             Hairline()
             EvidenceView(evaluation: evaluation, showsTitle: false)
             CheckoutPrice(plan: evaluation.plan)
@@ -229,7 +234,6 @@ private struct PlanDetail: View {
 struct ReplayChart: View {
     var replay: Replay
     @State private var focus: Int?
-    @State private var drawn = 0.0
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         VStack(alignment: .leading, spacing: Gap.s) {
@@ -237,11 +241,12 @@ struct ReplayChart: View {
             Text(caption).font(.note).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
             if let peak = replay.days.compactMap(\.level).max() {
                 let top = ReplayPlot.top(for: peak)
-                ReplayPlot(replay: replay, focus: focus, top: top, drawn: drawn)
-                    .animation(still ? nil : .settle, value: top)
-                    .onPointer { point, size in focus = point.flatMap { ReplayPlot.index(at: $0.x, in: size.width, of: replay.days.count) } }
-                    .frame(height: 130)
-                    .onAppear { withAnimation(still ? nil : .spring(duration: 0.9, bounce: 0.08)) { drawn = 1 } }
+                Drawing(animation: .spring(duration: 0.9, bounce: 0.08)) { drawn in
+                    ReplayPlot(replay: replay, focus: focus, top: top, drawn: drawn)
+                        .animation(still ? nil : .settle, value: top)
+                        .onPointer { point, size in focus = point.flatMap { ReplayPlot.index(at: $0.x, in: size.width, of: replay.days.count) } }
+                        .frame(height: 130)
+                }
             }
         }
     }
@@ -335,7 +340,8 @@ extension ReplayPlot: AXChartDescriptorRepresentable {
 }
 
 struct TrialGuide: View {
-    var steps: [TrialStep]
+    /// Written only when someone opens it.
+    var steps: () -> [TrialStep]
     @State private var isOpen = false
     var body: some View {
         VStack(alignment: .leading, spacing: Gap.m) {
@@ -345,7 +351,7 @@ struct TrialGuide: View {
             .buttonStyle(.bare)
             if isOpen {
                 VStack(alignment: .leading, spacing: 9) {
-                    ForEach(steps) { step in
+                    ForEach(steps()) { step in
                         HStack(alignment: .top, spacing: Gap.s) {
                             Text("\(step.id)").font(.figure(11)).foregroundStyle(Ink.text).frame(width: 18, height: 18).background(Ink.text.opacity(0.08), in: Circle())
                             Text(step.text).font(.note).foregroundStyle(Ink.text).fixedSize(horizontal: false, vertical: true)
@@ -499,7 +505,7 @@ private struct Advice: View {
                                 CapabilityChanges(evaluation: evaluation)
                                 if let extra = report.evaluation(item.addOnID) { Text("Free add-on: \(extra.plan.name). \(extra.plan.allowanceNote)").font(.note).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true) }
                                 EvidenceView(evaluation: evaluation, showsTitle: false)
-                                if !evaluation.verdict.isProven { TrialGuide(steps: dashboard.evaluator.trial(for: evaluation)) }
+                                if !evaluation.verdict.isProven { TrialGuide { dashboard.evaluator.trial(for: evaluation) } }
                             }
                             .padding(.leading, 32).padding(.bottom, Gap.m).transition(.opacity.combined(with: .offset(y: -6)))
                         }

@@ -56,9 +56,7 @@ private struct DailySection: View {
     var color: Color
     var totalsOnly: Bool
     @State private var hovered: Date?
-    @State private var drawn = 0.0
     @State private var showsTable = false
-    @Environment(\.accessibilityReduceMotion) private var still
 
     private var days: [UsageAnalytics.Day] { Array(usage.days.suffix(span)) }
     private var focus: UsageAnalytics.Day? { hovered.flatMap { date in days.first { $0.index == LocalClock.india.dayIndex(date) } } }
@@ -78,7 +76,7 @@ private struct DailySection: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if showsTable { table } else { chart }
+            if showsTable { table } else { Drawing { chart($0) } }
             HStack {
                 if !totalsOnly { SegmentBar(options: [(.all, "All tokens"), (.fresh, "Without cache reads")], selection: $measure) }
                 Spacer()
@@ -98,13 +96,16 @@ private struct DailySection: View {
         return known.isEmpty ? "–" : USDFormat.string(known.reduce(0, +), fraction: known.reduce(0, +) < 100 ? 2 : 0)
     }
 
-    private var chart: some View {
-        Chart(days) { day in
+    private func chart(_ drawn: Double) -> some View {
+        // A fixed scale, so the bars grow and not the numbers beside them.
+        let scale = AxisScale(upTo: Double(days.map { measure.value($0.tokens) }.max() ?? 0))
+        return Chart(days) { day in
             BarMark(x: .value("Day", day.date, unit: .day, calendar: LocalClock.india.calendar), y: .value("Tokens", Double(measure.value(day.tokens)) * drawn), width: .ratio(span > 60 ? 0.8 : 0.62))
                 .foregroundStyle(color.gradient)
                 .opacity(focus == nil || focus?.index == day.index ? 1 : 0.35)
                 .cornerRadius(3)
         }
+        .chartYScale(domain: 0...scale.top)
         .chartXSelection(value: $hovered)
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 7)) { value in
@@ -112,13 +113,12 @@ private struct DailySection: View {
             }
         }
         .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+            AxisMarks(position: .leading, values: scale.ticks) { value in
                 AxisGridLine().foregroundStyle(Ink.hairline)
                 AxisValueLabel { if let amount = value.as(Double.self) { Text(TokenFormat.string(Int(amount))).font(.small).foregroundStyle(Ink.tertiary) } }
             }
         }
         .frame(height: 220)
-        .onAppear { withAnimation(still ? nil : .spring(duration: 0.9, bounce: 0.1)) { drawn = 1 } }
         .animation(.settle, value: measure).animation(.settle, value: span)
     }
 
@@ -193,21 +193,20 @@ private struct HeatmapSection: View {
     var usage: UsageAnalytics
     var measure: UsageView.Measure
     @State private var hovered: Int?
-    @State private var wave = 0.0
-    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         let map = Heatmap(days: usage.days, value: { measure.value($0.tokens) }, weeks: 52, now: Date())
         VStack(alignment: .leading, spacing: Gap.m) {
             SectionHeader("Active days", caption(map)) { legend }
-            ScrollView(.horizontal, showsIndicators: false) {
-                DaySquares(map: map, hovered: hovered, wave: wave)
-                    .onPointer { point, _ in hovered = point.flatMap { DaySquares.cell(at: $0, in: map)?.day } }
+            Drawing(animation: .linear(duration: 0.75)) { wave in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    DaySquares(map: map, hovered: hovered, wave: wave)
+                        .onPointer { point, _ in hovered = point.flatMap { DaySquares.cell(at: $0, in: map)?.day } }
+                }
+                // Opens at today when it has to scroll, and starts under its title when it doesn't.
+                .defaultScrollAnchor(.trailing).defaultScrollAnchor(.leading, for: .alignment)
             }
-            // Opens at today when it has to scroll, and starts under its title when it doesn't.
-            .defaultScrollAnchor(.trailing).defaultScrollAnchor(.leading, for: .alignment)
         }
-        .onAppear { withAnimation(still ? nil : .linear(duration: 0.75)) { wave = 1 } }
     }
     private func caption(_ map: Heatmap) -> String {
         guard let day = hovered.flatMap({ hovered in map.cells.first { $0.day == hovered } }) else { return usage.currentStreak > 1 ? "\(usage.currentStreak) days in a row" : "A stronger colour means a busier day" }
@@ -271,7 +270,9 @@ private struct HourGrid: View {
         VStack(alignment: .leading, spacing: Gap.m) {
             SectionHeader("Hours", caption)
             if usage.hasHours {
-                HourSquares(hours: usage.hours, hovered: hovered).onPointer { point, size in hovered = point.flatMap { HourSquares.slot(at: $0, in: size) } }
+                Drawing(animation: .linear(duration: 0.6)) { wave in
+                    HourSquares(hours: usage.hours, hovered: hovered, wave: wave).onPointer { point, size in hovered = point.flatMap { HourSquares.slot(at: $0, in: size) } }
+                }
             } else { Text("This source reports days, not hours.").font(.note).foregroundStyle(Ink.secondary) }
         }
     }
@@ -282,11 +283,13 @@ private struct HourGrid: View {
     }
 }
 
-private struct HourSquares: View {
+private struct HourSquares: View, Animatable {
     struct Slot: Equatable { var day: Int, hour: Int }
     /// Tokens by weekday, Sunday first, and hour.
     var hours: [[Int]]
     var hovered: Slot?
+    var wave: Double
+    var animatableData: Double { get { wave } set { wave = newValue } }
     static let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     private static let order = [1, 2, 3, 4, 5, 6, 0], gutter: CGFloat = 33, pitch: CGFloat = 21, gap: CGFloat = 3, foot: CGFloat = 16
 
@@ -302,13 +305,17 @@ private struct HourSquares: View {
             let width = (size.width - Self.gutter) / 24
             for (row, day) in Self.order.enumerated() {
                 let y = CGFloat(row) * Self.pitch
+                context.opacity = 1
                 context.draw(Text(Self.names[day]).font(.small).foregroundStyle(Ink.tertiary), at: CGPoint(x: 0, y: y + (Self.pitch - Self.gap) / 2), anchor: .leading)
                 for hour in 0..<24 {
                     let isOver = hovered == Slot(day: day, hour: hour), spread: CGFloat = isOver ? -1.5 : 0
                     let square = CGRect(x: Self.gutter + CGFloat(hour) * width, y: y, width: width - Self.gap, height: Self.pitch - Self.gap).insetBy(dx: spread, dy: spread)
+                    // Hour by hour, as the day goes.
+                    context.opacity = min(1, max(0, (wave * 34 - Double(hour)) / 10))
                     context.fill(Path(roundedRect: square, cornerRadius: 3), with: .color(fill(Double(hours[day][hour]) / top)))
                 }
             }
+            context.opacity = 1
             for hour in stride(from: 0, to: 24, by: 6) {
                 context.draw(Text("\(hour)").font(.small).foregroundStyle(Ink.tertiary), at: CGPoint(x: Self.gutter + CGFloat(hour) * width, y: size.height), anchor: .bottomLeading)
             }
@@ -361,17 +368,19 @@ private struct LimitHistory: View {
         if peaks.count > 1 {
             VStack(alignment: .leading, spacing: Gap.m) {
                 SectionHeader("Claude's 5-hour limit", "Highest percentage reached each day") { BasisTag(basis: .observed) }
-                Chart {
-                    ForEach(peaks) { peak in
-                        BarMark(x: .value("Day", peak.id, unit: .day, calendar: LocalClock.india.calendar), y: .value("Used", peak.percent), width: .ratio(0.5)).foregroundStyle(levelColor(peak.percent / 100, base: Ink.blue)).cornerRadius(3)
+                Drawing { drawn in
+                    Chart {
+                        ForEach(peaks) { peak in
+                            BarMark(x: .value("Day", peak.id, unit: .day, calendar: LocalClock.india.calendar), y: .value("Used", peak.percent * drawn), width: .ratio(0.5)).foregroundStyle(levelColor(peak.percent / 100, base: Ink.blue)).cornerRadius(3)
+                        }
+                        RuleMark(y: .value("Limit", 100)).foregroundStyle(Ink.secondary).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                            .annotation(position: .top, alignment: .trailing) { Text("Limit, 100%").font(.small).foregroundStyle(Ink.secondary) }
                     }
-                    RuleMark(y: .value("Limit", 100)).foregroundStyle(Ink.secondary).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-                        .annotation(position: .top, alignment: .trailing) { Text("Limit, 100%").font(.small).foregroundStyle(Ink.secondary) }
+                    .chartYScale(domain: 0.0...115.0)
+                    .chartYAxis { AxisMarks(position: .leading, values: [0, 50, 100]) { value in AxisGridLine().foregroundStyle(Ink.hairline); AxisValueLabel { Text("\(value.as(Int.self) ?? 0)%").font(.small).foregroundStyle(Ink.tertiary) } } }
+                    .chartXAxis { AxisMarks(values: .automatic(desiredCount: 6)) { value in AxisValueLabel { if let date = value.as(Date.self) { Text(LocalClock.india.format(date, "d MMM")).font(.small).foregroundStyle(Ink.tertiary) } } } }
+                    .frame(height: 150)
                 }
-                .chartYScale(domain: 0.0...115.0)
-                .chartYAxis { AxisMarks(position: .leading, values: [0, 50, 100]) { value in AxisGridLine().foregroundStyle(Ink.hairline); AxisValueLabel { Text("\(value.as(Int.self) ?? 0)%").font(.small).foregroundStyle(Ink.tertiary) } } }
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 6)) { value in AxisValueLabel { if let date = value.as(Date.self) { Text(LocalClock.india.format(date, "d MMM")).font(.small).foregroundStyle(Ink.tertiary) } } } }
-                .frame(height: 150)
                 if peaks.contains(where: { $0.percent >= 80 }) {
                     HStack(spacing: Gap.m) {
                         ChartKey(color: Ink.blue, text: "Under 80%")

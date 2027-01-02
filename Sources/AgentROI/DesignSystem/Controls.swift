@@ -163,7 +163,7 @@ struct UsageRing<Centre: View>: View {
             centre()
         }
         .padding(width / 2)
-        .onAppear { withAnimation(still ? nil : .spring(duration: 1, bounce: 0.12)) { shown = min(1, share ?? 0) } }
+        .onSeen { withAnimation(still ? nil : .spring(duration: 1, bounce: 0.12)) { shown = min(1, share ?? 0) } }
         .onChange(of: share) { withAnimation(still ? nil : .settle) { shown = min(1, share ?? 0) } }
     }
 }

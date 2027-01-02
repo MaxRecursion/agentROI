@@ -101,6 +101,21 @@ private struct Sealed: Layout {
     func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? { nil }
 }
 
+/// A fixed width of room for something that changes many times a second. It lies on top of its room instead of inside it,
+/// so a new number in it is nobody else's business: otherwise each one makes the page measure everything on it again.
+/// Only a new height travels on.
+struct Room<Content: View>: View {
+    var width: CGFloat
+    @ViewBuilder var content: Content
+    @State private var height: CGFloat = 0
+    var body: some View {
+        Color.clear.frame(width: width, height: height).overlay(alignment: .top) {
+            content.frame(width: width).fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+    }
+}
+
 struct Hairline: View { var body: some View { Rectangle().fill(Ink.hairline).frame(height: 1) } }
 
 /// Heading, optional explanation and trailing controls, used by every section so their baselines line up.
@@ -126,6 +141,8 @@ private struct ContentWidth: EnvironmentKey { static let defaultValue: CGFloat =
 extension EnvironmentValues {
     /// The width a screen's content really has, so columns can fold before they overlap.
     var contentWidth: CGFloat { get { self[ContentWidth.self] } set { self[ContentWidth.self] = newValue } }
+    /// Whether this is part of a page that scrolls.
+    var isInPage: Bool { get { self[InPage.self] } set { self[InPage.self] = newValue } }
 }
 struct Fitted<Content: View>: View {
     @Environment(\.contentWidth) private var width
@@ -146,10 +163,33 @@ struct Page<Content: View>: View {
             }
             .scrollContentBackground(.hidden)
             // 16 points stay free for a scroll bar that is always shown.
-            .environment(\.contentWidth, max(0, min(measure, proxy.size.width - 16) - 2 * Gap.xl))
+            .environment(\.contentWidth, max(0, min(measure, proxy.size.width - 16) - 2 * Gap.xl)).environment(\.isInPage, true)
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
     }
+}
+
+private struct InPage: EnvironmentKey { static let defaultValue = false }
+
+private struct Seen: ViewModifier {
+    var action: () -> Void
+    @Environment(\.isInPage) private var isInPage
+    func body(content: Content) -> some View {
+        content.onAppear { if !isInPage { action() } }.onScrollVisibilityChange(threshold: 0.3) { if isInPage, $0 { action() } }
+    }
+}
+extension View {
+    /// Runs once this can be seen. In a page that may be only after scrolling to it, and until then nobody would notice it move.
+    func onSeen(_ action: @escaping () -> Void) -> some View { modifier(Seen(action: action)) }
+}
+
+/// Takes its content from 0 to 1 as soon as someone can see it, so charts draw themselves and maps fill up.
+struct Drawing<Content: View>: View {
+    var animation = Animation.spring(duration: 0.9, bounce: 0.1)
+    @ViewBuilder var content: (Double) -> Content
+    @State private var progress = 0.0
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View { content(progress).onSeen { withAnimation(still ? nil : animation) { progress = 1 } } }
 }
 
 /// The common frame of a screen: title, actions, then scrolling content with a steady measure.

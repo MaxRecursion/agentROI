@@ -251,21 +251,23 @@ private struct SpendHistory: View {
                 let scale = AxisScale(upTo: history.compactMap { ($0.invoiced ?? $0.planned)?.double }.max() ?? 0)
                 // Up to the end of the last month, or its label has no room and is dropped.
                 let months = LocalClock.india.monthInterval(containing: first.month).start...LocalClock.india.monthInterval(containing: last.month).end
-                Chart(history) { month in
-                    if let paid = month.invoiced {
-                        BarMark(x: .value("Month", month.month, unit: .month, calendar: LocalClock.india.calendar), y: .value("Rupees", paid.double), width: .fixed(22)).foregroundStyle(Ink.blue).cornerRadius(4)
-                            .opacity(hovered == nil || focus?.id == month.id ? 1 : 0.4)
-                    } else if let planned = month.planned {
-                        // No bill recorded: an outline, so a plan is never mistaken for a payment.
-                        BarMark(x: .value("Month", month.month, unit: .month, calendar: LocalClock.india.calendar), y: .value("Rupees", planned.double), width: .fixed(22)).foregroundStyle(Ink.blue.opacity(0.2)).cornerRadius(4)
+                Drawing { drawn in
+                    Chart(history) { month in
+                        if let paid = month.invoiced {
+                            BarMark(x: .value("Month", month.month, unit: .month, calendar: LocalClock.india.calendar), y: .value("Rupees", paid.double * drawn), width: .fixed(22)).foregroundStyle(Ink.blue).cornerRadius(4)
+                                .opacity(hovered == nil || focus?.id == month.id ? 1 : 0.4)
+                        } else if let planned = month.planned {
+                            // No bill recorded: an outline, so a plan is never mistaken for a payment.
+                            BarMark(x: .value("Month", month.month, unit: .month, calendar: LocalClock.india.calendar), y: .value("Rupees", planned.double * drawn), width: .fixed(22)).foregroundStyle(Ink.blue.opacity(0.2)).cornerRadius(4)
+                        }
                     }
+                    .chartXSelection(value: $hovered)
+                    .chartXScale(domain: months)
+                    .chartYScale(domain: 0...scale.top)
+                    .chartXAxis { AxisMarks(values: .stride(by: .month, calendar: LocalClock.india.calendar)) { value in AxisValueLabel(centered: true) { if let date = value.as(Date.self) { Text(LocalClock.india.format(date, "MMM")).font(.small).foregroundStyle(Ink.tertiary) } } } }
+                    .chartYAxis { AxisMarks(position: .leading, values: scale.ticks) { value in AxisGridLine().foregroundStyle(Ink.hairline); AxisValueLabel { if let amount = value.as(Double.self) { Text(INRFormat.string(Decimal(amount).rounded(0))).font(.small).foregroundStyle(Ink.tertiary) } } } }
+                    .frame(height: 170)
                 }
-                .chartXSelection(value: $hovered)
-                .chartXScale(domain: months)
-                .chartYScale(domain: 0...scale.top)
-                .chartXAxis { AxisMarks(values: .stride(by: .month, calendar: LocalClock.india.calendar)) { value in AxisValueLabel(centered: true) { if let date = value.as(Date.self) { Text(LocalClock.india.format(date, "MMM")).font(.small).foregroundStyle(Ink.tertiary) } } } }
-                .chartYAxis { AxisMarks(position: .leading, values: scale.ticks) { value in AxisGridLine().foregroundStyle(Ink.hairline); AxisValueLabel { if let amount = value.as(Double.self) { Text(INRFormat.string(Decimal(amount).rounded(0))).font(.small).foregroundStyle(Ink.tertiary) } } } }
-                .frame(height: 170)
                 HStack(spacing: Gap.m) { ChartKey(color: Ink.blue, text: "Billed"); ChartKey(color: Ink.blue.opacity(0.25), text: "Plan prices, no bill added") }
             }
         }

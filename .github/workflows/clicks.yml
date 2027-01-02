@@ -14,9 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: one, os: macos-26, trials: "now sized now sized" }
-          - { name: two, os: macos-26, trials: "now n-chart n-figures n-evidence n-detail n-rows n-move now" }
-          - { name: three, os: xcode-27, trials: "now sized now sized" }
+          - { name: one, os: macos-26, trials: "now n-room now n-room now" }
+          - { name: two, os: xcode-27, trials: "now n-room now n-room now" }
     steps:
       - uses: actions/checkout@v6
       - run: python3 .github/tour/trial.py && bash scripts/build-app.sh

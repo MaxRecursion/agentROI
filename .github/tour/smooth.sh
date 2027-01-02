@@ -29,4 +29,5 @@ for trial in $1; do
 done
 launch now profiled; echo "=== profiles"
 profile overview "$ax" slide $overview 4; "$ax" key 21 cmd; sleep 1.6; "$ax" at $e; sleep 1; profile copilot "$ax" slide $other 4; "$ax" at $d; sleep 1; profile claude "$ax" slide $other 4
+"$ax" key 18 cmd; sleep 1.5; profile choose bash -c "for k in 1 2; do '$ax' at $a; sleep 0.9; '$ax' at $b; sleep 0.9; done"
 quit; exit 0

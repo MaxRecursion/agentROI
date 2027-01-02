@@ -71,11 +71,12 @@ sub("Sources/AgentROI/App/RootView.swift", [
 ])
 sub("Sources/AgentROI/Features/OverviewView.swift", [("                ChosenMerger().frame(height: 330)", "                if trial.contains(\"n-merger\") { Color.clear.frame(height: 330) } else { ChosenMerger().frame(height: 330) }")])
 
+# The way it was before: everything inside the page, so each new number makes the page measure all of it again.
+sub("Sources/AgentROI/DesignSystem/Surfaces.swift", [
+    ("        Color.clear.frame(width: width, height: height).overlay(alignment: .top) {\n", "        if trial.contains(\"n-room\") { content.frame(width: width) } else { Color.clear.frame(width: width, height: height).overlay(alignment: .top) {\n"),
+    ("action: { height = $0 }\n        }\n", "action: { height = $0 }\n        } }\n"),
+])
 sub("Sources/AgentROI/Features/AlternativesView.swift", [
-    ("            ReplayChart(replay: dashboard.evaluator.replay(evaluation.plan, scale: model.scale))\n", "            if !trial.contains(\"n-chart\") { ReplayChart(replay: dashboard.evaluator.replay(evaluation.plan, scale: model.scale)) }\n"),
-    ("            PlanFigures(evaluation: evaluation)\n            Hairline()\n", "            if !trial.contains(\"n-figures\") { PlanFigures(evaluation: evaluation) }\n            Hairline()\n"),
-    ("            EvidenceView(evaluation: evaluation, showsTitle: false)\n            CheckoutPrice", "            if !trial.contains(\"n-evidence\") { EvidenceView(evaluation: evaluation, showsTitle: false) }\n            CheckoutPrice"),
-    ("                    if let selected {\n", "                    if let selected, !trial.contains(\"n-detail\") {\n"),
-    ("ForEach(rows) { row in", "ForEach(trial.contains(\"n-rows\") ? Array(rows.prefix(3)) : rows) { row in"),
-    (".animation(.settle, value: rows.map(\\.id))", ".animation(trial.contains(\"n-move\") ? nil : .settle, value: rows.map(\\.id))"),
+    ("                        Color.clear.frame(height: PlanRow.height).overlay { PlanRow(item: row, isSelected: selected?.id == row.id, columns: columns).equatable() }\n",
+     "                        if trial.contains(\"n-room\") { PlanRow(item: row, isSelected: selected?.id == row.id, columns: columns).equatable().sealed() } else { Color.clear.frame(height: PlanRow.height).overlay { PlanRow(item: row, isSelected: selected?.id == row.id, columns: columns).equatable() } }\n"),
 ])
