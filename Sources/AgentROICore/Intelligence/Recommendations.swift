@@ -45,11 +45,11 @@ public struct SubscriptionInsight: Identifiable, Hashable, Sendable {
     public var measure: Measure
     public var basis: String {
         switch measure {
-        case .weeklyLimit: "Highest weekly limit reading"
-        case .credits: "AI credits used"
-        case .days: "Days used"
-        case .tooEarly: "Needs two weeks of data"
-        case .none: "No usage data yet"
+        case .weeklyLimit: "The share shown is the highest weekly limit reading of the last 30 days."
+        case .credits: "The share shown is the AI credits used over the last 30 days, out of the plan's monthly allowance."
+        case .days: "This plan's limit can't be read, so the days you used it are shown instead."
+        case .tooEarly: "A share appears after two weeks of tracking."
+        case .none: "No usage data yet."
         }
     }
     /// The share of use in words that say what it is a share of.

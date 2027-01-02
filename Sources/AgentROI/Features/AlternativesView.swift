@@ -89,7 +89,7 @@ struct AlternativesView: View {
             HStack(spacing: 3) { Text(title); if order == value { Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)) } }
                 .font(.system(size: 11, weight: order == value ? .semibold : .regular)).foregroundStyle(order == value ? Ink.text : Ink.secondary)
         }
-        .buttonStyle(.bare).help("Sort by \(title.lowercased())")
+        .buttonStyle(.bare).help("Sort by \(title.lowercased())").accessibilityValue(order == value ? "Sorted" : "")
     }
 }
 
@@ -357,7 +357,7 @@ private struct FeatureMatrix: View {
                             Text(capability.title).font(.rowTitle).foregroundStyle(Ink.text)
                             Text(capability.relevance).font(.small).foregroundStyle(Ink.tertiary).fixedSize(horizontal: false, vertical: true)
                         }
-                        .frame(width: width >= 1_000 ? 250 : 200, alignment: .leading)
+                        .padding(.trailing, Gap.m).frame(width: width >= 1_000 ? 262 : 212, alignment: .leading)
                         RequirementPicker(capability: capability).frame(width: 120, alignment: .leading)
                         mark(now(capability), "Today", capability)
                         ForEach(candidates) { mark($0.plan.fact(capability), $0.plan.name, capability) }

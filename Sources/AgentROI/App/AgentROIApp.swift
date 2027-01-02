@@ -8,7 +8,7 @@ import SwiftUI
 
     var body: some Scene {
         Window("Agent ROI", id: "main") {
-            RootView().environment(model).frame(minWidth: 960, minHeight: 600)
+            RootView().environment(model).frame(minWidth: 960, minHeight: 560)
         }
         .defaultWindowPlacement { _, context in
             // Fits a small screen instead of hanging over its edges.

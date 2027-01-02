@@ -346,6 +346,8 @@ struct Notice: Identifiable, Equatable {
         Task {
             let tasks = RefreshTask.allCases.filter { isEnabled($0) && $0 != .market }
             for task in tasks { await sync(task) }
+            // A limit that was just read may be worth an alert now, not at the next tick.
+            await compute(); await sendAlerts()
             let failing = Connection.allCases.filter { connections[$0]?.state == .failed }
             if let first = failing.first { show(failing.count == 1 ? "\(first.title): \(connections[first]?.message ?? "couldn't sync")" : "\(Phrase.list(failing.map(\.title))) couldn't sync. Subscriptions says why.", .problem) }
             else if tasks.allSatisfy({ $0 == .exchangeRate }) { show("Nothing is connected yet. Connect a source in Subscriptions.") }
@@ -515,18 +517,25 @@ struct Notice: Identifiable, Equatable {
     /// Nil until it has been looked up.
     private(set) var notificationAccess: Notifier.Access?
     func checkNotificationAccess() async { notificationAccess = await notifier.access() }
-    func allowNotifications() { Task { notificationAccess = await notifier.allow() } }
+    func allowNotifications() {
+        Task {
+            let asked = notificationAccess == .notAsked
+            notificationAccess = await notifier.allow()
+            // Still unasked means macOS refused to ask, which it does for a copy it doesn't trust yet.
+            if asked, notificationAccess == .notAsked { show("macOS didn't ask about notifications for this copy. Move Agent ROI to Applications, open it from there and try again.", .problem) }
+        }
+    }
 
     private func sendAlerts() async {
-        guard let dashboard, preferences.hasOnboarded else { return }
+        guard !isDemo, let dashboard, preferences.hasOnboarded else { return }
         let market = pendingMarket; pendingMarket = []
         let found = AlertRules.evaluate(dashboard, readings: readings, market: market, preferences: preferences.alerts, delivered: delivered)
         guard !found.isEmpty else { return }
-        let allowed = await notifier.access() == .allowed
-        for alert in found.prefix(4) { if allowed { await notifier.send(alert) } }
+        // Marked as delivered first, so a check that runs in the meantime can't send them twice.
         delivered.formUnion(found.map(\.id)); save(delivered, as: "delivered")
         withAnimation(.smooth) { alerts = Array((found + alerts).prefix(60)) }
         save(alerts, as: "alerts")
+        if await notifier.access() == .allowed { for alert in found.prefix(4) { await notifier.send(alert) } }
     }
     static func destination(_ kind: AlertKind) -> Screen {
         switch kind { case .betterPlan, .savings: .alternatives; case .limit, .reset: .overview; case .underused, .renewal: .subscriptions; case .price: .market }

@@ -1,0 +1,25 @@
+#!/bin/bash
+# Temporary: does a copy of the app opened from Applications get permission for notifications, show one, and open at login?
+set -uo pipefail
+ax="$RUNNER_TEMP/ax"; out=$PWD/tour; mkdir -p "$out"; xcrun swiftc .github/tour/ax.swift -o "$ax" || exit 1
+"$ax" display; ditto -x -k "built/Agent ROI.zip" /Applications; app="/Applications/Agent ROI.app"
+shot() { screencapture -x "$out/$1.png"; }
+says() { "$ax" dump 2>/dev/null | grep -iE "$1" | sed 's/^ *//' | cut -c1-170 | head -${2:-3}; }
+open "$app"; sleep 5; unset AX_PID
+for step in Continue Continue; do "$ax" press "$step"; sleep 1; done
+"$ax" press "Claude limits"; sleep 1; "$ax" press Continue; sleep 1; "$ax" press "See the answer"; sleep 2
+"$ax" key 43 cmd; sleep 2; says "notifications|sidebar until"
+"$ax" press "Allow notifications"; sleep 3; shot notify-1-asked
+echo "=== who is on screen"; pgrep -lf "NotificationCenter|UserNotificationCenter|usernoted" | cut -c1-140
+center=$(pgrep -x NotificationCenter | head -1)
+[ -n "$center" ] && { AX_PID=$center "$ax" tree Allow | cut -c1-260 | head -40; sleep 2; }
+shot notify-2-allowed; says "notifications|sidebar until|Sent by your Mac"
+echo "=== a limit at 93%"
+settings=~/.claude/settings.json; cat $settings | head -12
+command=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.claude/settings.json')))['statusLine']['command'])"); now=$(date +%s)
+echo "{\"rate_limits\":{\"five_hour\":{\"used_percentage\":93,\"resets_at\":$((now+5000))},\"seven_day\":{\"used_percentage\":41,\"resets_at\":$((now+200000))}}}" | sh -c "$command"
+"$ax" key 15 cmd; for i in 1 2 3 4 5 6 7 8; do sleep 5; says "new alert" 1 | grep . && break; done; sleep 1; shot notify-3-banner
+[ -n "$center" ] && AX_PID=$center "$ax" dump | cut -c1-200 | head -20
+echo "=== opens at login"; "$ax" press "Open at login"; sleep 2; says "login|approval" 4; sfltool dumpbtm 2>/dev/null | grep -iE -A6 "agent ?roi" | head -12; shot notify-4-login
+log show --last 2m --predicate 'process == "AgentROI" OR (subsystem == "com.apple.UserNotifications" AND eventMessage CONTAINS "agentroi")' --style compact 2>/dev/null | grep -iE "notif|authori" | cut -c1-220 | tail -12
+osascript -e 'quit app "Agent ROI"'; exit 0

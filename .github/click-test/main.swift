@@ -72,7 +72,7 @@ func key(_ code: CGKeyCode, _ flags: CGEventFlags = []) {
     for down in [true, false] { let event = CGEvent(keyboardEventSource: hand, virtualKey: code, keyDown: down); event?.flags = flags; event?.post(tap: .cghidEventTap); wait(0.03) }
 }
 func type(_ text: String) {
-    for unit in text.utf16 { for down in [true, false] { var u = unit; let event = CGEvent(keyboardEventSource: hand, virtualKey: 0, keyDown: down); event?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &u); event?.post(tap: .cghidEventTap); wait(0.02) } }
+    for unit in text.utf16 { for down in [true, false] { var u = unit; let event = CGEvent(keyboardEventSource: hand, virtualKey: 0, keyDown: down); event?.flags = []; event?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &u); event?.post(tap: .cghidEventTap); wait(0.02) } }
 }
 /// Scrolls until the control is inside its window, with the pointer resting where the page is.
 func reveal(_ label: String, _ role: String?) -> Node? {
@@ -138,8 +138,8 @@ func menuBarItem() -> Node? {
 }
 func clickMenuBar() { if let item = menuBarItem() { click(at: item.middle); wait(0.8) } }
 func everythingIsNamed(_ name: String) {
-    let controls: Set = ["Button", "PopUpButton", "Slider", "CheckBox", "TextField", "Incrementor", "Switch"], windowButtons: Set = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
-    let unnamed = screen.filter { controls.contains($0.role) && $0.frame.width > 0 && !windowButtons.contains($0.subrole) && Set($0.labels).subtracting([$0.value]).isEmpty }
+    let controls: Set = ["Button", "PopUpButton", "Slider", "CheckBox", "TextField", "Incrementor", "Switch"], system: Set = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton", "AXIncrementPage", "AXDecrementPage", "AXIncrementArrow", "AXDecrementArrow"]
+    let unnamed = screen.filter { controls.contains($0.role) && $0.frame.width > 0 && !system.contains($0.subrole) && Set($0.labels).subtracting([$0.value]).isEmpty }
     check("\(name): every control has a name for VoiceOver\(unnamed.isEmpty ? "" : " (\(unnamed.map { "\($0.role) \($0.value)" }.joined(separator: ", ")))")", within: 0) { unnamed.isEmpty }
 }
 
@@ -170,8 +170,8 @@ if let slider = reveal("Workload", "Slider") {
 use("Current", until: { value("Workload", "Slider") == "1" })
 use("Show the evidence"); picture("overview-evidence"); key(53); wait(0.6)
 use("3 new alerts", "Button", "opens the alerts", until: { shows("Get these as notifications too?") || find("Alerts", "StaticText") != nil }); picture("overview-alerts"); key(53); wait(0.6)
-use("Most capacity in budget", "Button", "tries the plan on", until: { shows("with Copilot Pro+ at") })
-use("Compare all", until: { find("Alternatives", "Heading") != nil })
+use("Most capacity in budget", "Button", "opens its plan in Alternatives", until: { find("Alternatives", "Heading") != nil })
+open("Overview"); use("Compare all", until: { find("Alternatives", "Heading") != nil })
 
 print("— Usage")
 open("Usage"); everythingIsNamed("Usage"); picture("usage")
@@ -187,7 +187,8 @@ if let bill = screen.first(where: { $0.role == "Button" && $0.labels.contains { 
 
 print("— Alternatives")
 open("Alternatives"); everythingIsNamed("Alternatives"); picture("alternatives")
-for name in ["All paid", "Free", "Within ₹4,954", "Sort by a month", "Sort by you save", "Sort by plan"] { use(name) }
+for name in ["All paid", "Free", "Within ₹4,954"] { use(name) }
+for name in ["Sort by a month", "Sort by you save", "Sort by plan"] { use(name, until: { value(name, "Button") == "Sorted" }) }
 for plan in ["Claude Pro, ", "Copilot Pro+, "] { use(plan) }; picture("alternatives-plan")
 use("Double", until: { value("Workload", "Slider") == "2" }); use("Current", until: { value("Workload", "Slider") == "1" })
 use("Features"); picture("alternatives-features"); use("Advice"); picture("alternatives-advice"); use("Compare")
@@ -204,7 +205,8 @@ use("Dark", until: { brightness() < 0.25 }); picture("settings-dark"); use("Ligh
 let limit = "Show Claude's tightest limit in the menu bar", was = value(limit, "CheckBox")
 use(limit, "CheckBox", until: { value(limit, "CheckBox") != was })
 if let budget = reveal("Budget a month", "TextField") {
-    click(at: budget.middle); wait(0.2); key(0, .maskCommand); type("3000"); key(36); wait(0.4)
+    click(at: budget.middle); wait(0.2); key(0, .maskCommand); type("3000"); key(36); wait(0.4); picture("settings-budget")
+    check("the budget field takes what is typed") { value("Budget a month", "TextField") == "3,000" }
     open("Overview"); check("a typed budget changes the question and the answer") { shows("for ₹3,000 a month or less?") && !shows("Yes. Sample Plan") }
     picture("overview-smaller-budget")
 }

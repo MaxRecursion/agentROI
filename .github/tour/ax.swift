@@ -79,6 +79,12 @@ case "menubar":
 case "menuclick":
     guard let bar = get(root, "AXExtrasMenuBar"), let item = children(bar as! AXUIElement).first else { print("no menu bar item"); exit(2) }
     let r = frame(item); click(CGPoint(x: r.midX, y: r.midY)); print("clicked the menu bar item")
+case "colors":
+    // colors <window picture> <name>: down the middle of the sidebar, at its top and lower down
+    guard let data = try? Data(contentsOf: URL(fileURLWithPath: arguments[1])), let image = NSBitmapImageRep(data: data) else { print("no picture"); exit(2) }
+    let scale = Double(image.pixelsWide) / (tops().first.map { frame($0).width } ?? 1)
+    func at(_ x: Double, _ y: Double) -> String { let c = image.colorAt(x: Int(x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB); return c.map { "\(Int($0.redComponent * 255)),\(Int($0.greenComponent * 255)),\(Int($0.blueComponent * 255))" } ?? "?" }
+    print(arguments[2] + ":", [12.0, 24, 36, 44, 60, 300, 400].map { "y\(Int($0)) " + at(140, $0) }.joined(separator: "  "))
 case "has":
     print(find(arguments[1], "AXButton") == nil ? "no" : "yes")
 case "handclick":
