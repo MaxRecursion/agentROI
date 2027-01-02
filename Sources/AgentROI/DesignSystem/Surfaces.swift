@@ -7,7 +7,7 @@ struct PanelStyle: ViewModifier {
     var padding: CGFloat
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        content
+        content.sealed()
             .padding(padding)
             .background(Ink.surface, in: shape)
             .overlay(shape.strokeBorder(EdgeLight.gradient(scheme), lineWidth: 1).allowsHitTesting(false))
@@ -79,6 +79,16 @@ extension View {
     /// Behind the content instead of around it, because glass keeps clicks on the exact middle of its height to itself.
     func floatingGlass(radius: CGFloat = 20) -> some View { background { Color.clear.modifier(GlassStyle(radius: radius)) } }
     func pointerLight() -> some View { modifier(PointerLight()) }
+    func sealed() -> some View { Sealed { self } }
+}
+
+/// As large as its content, but silent about the alignment inside. Stacks and frames ask about that at every level, and
+/// each question travels through everything they hold: a third of the time a moving slider took.
+private struct Sealed: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { subviews.first?.sizeThatFits(proposal) ?? .zero }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) { subviews.first?.place(at: bounds.origin, proposal: proposal) }
+    func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? { nil }
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? { nil }
 }
 
 struct Hairline: View { var body: some View { Rectangle().fill(Ink.hairline).frame(height: 1) } }
@@ -121,7 +131,7 @@ struct Page<Content: View>: View {
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
-                content().padding(.horizontal, Gap.xl).padding(.bottom, Gap.xxl)
+                content().sealed().padding(.horizontal, Gap.xl).padding(.bottom, Gap.xxl)
                     .frame(maxWidth: measure, alignment: .leading).frame(maxWidth: .infinity)
             }
             .scrollContentBackground(.hidden)

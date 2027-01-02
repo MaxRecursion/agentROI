@@ -14,14 +14,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: one, os: macos-15, trials: now blind t-none views }
-          - { name: two, os: macos-15, trials: sizing m-still c-still d-host }
-          - { name: three, os: macos-15, trials: "now,big t-fade sizing,big m-still,c-still,t-none" }
-          - { name: four, os: macos-26, trials: "now sizing now,big" }
+          - { name: one, os: macos-15, trials: "views,trace views,t-none" }
+          - { name: two, os: macos-15, trials: "views,enter views,m-none" }
+          - { name: three, os: macos-15, trials: "views,d-host views,x-match" }
+          - { name: four, os: macos-26, trials: "views,trace views,enter" }
     steps:
       - uses: actions/checkout@v6
-      - run: python3 .github/tour/hunt.py && bash scripts/build-app.sh
+      - run: python3 .github/tour/trial.py && bash scripts/build-app.sh
       - run: bash .github/tour/hunt.sh ${{ matrix.trials }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: hunt-${{ matrix.name }}
+          path: tour
 
   smooth:
     name: Smoothness on ${{ matrix.os }}
@@ -33,7 +38,7 @@ jobs:
         os: [macos-26]
     steps:
       - uses: actions/checkout@v6
-      - run: python3 .github/tour/smooth.py && bash scripts/build-app.sh
+      - run: python3 .github/tour/trial.py && bash scripts/build-app.sh
       - run: bash .github/tour/smooth.sh
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

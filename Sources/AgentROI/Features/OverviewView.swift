@@ -146,7 +146,8 @@ struct WorkloadControl: View {
             Slider(value: Binding(get: { model.scale }, set: { value in
                 // Settle onto the presets so "current" is easy to hit.
                 let snapped = Self.presets.first { abs($0.0 - value) < 0.02 }?.0 ?? value
-                withAnimation(.interactiveSpring(duration: 0.3)) { model.scale = snapped }
+                // Everything follows the hand directly. Only a click further along the track glides there.
+                withAnimation(abs(snapped - model.scale) > 0.1 ? .settle : nil) { model.scale = snapped }
             }), in: 0.5...2) { Text("Workload") }
                 .labelsHidden().tint(Ink.blue)
                 .accessibilityValue("\(Int((model.scale * 100).rounded())) percent of the last 30 days")

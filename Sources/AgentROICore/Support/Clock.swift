@@ -34,10 +34,23 @@ public struct LocalClock: Sendable {
     public func monthInterval(containing date: Date) -> DateInterval {
         calendar.dateInterval(of: .month, for: date) ?? DateInterval(start: date, duration: 30 * 86_400)
     }
-    public func format(_ date: Date, _ template: String) -> String {
+    public func format(_ date: Date, _ template: String) -> String { Formatters.shared.string(from: date, template, self) }
+}
+
+/// Making a formatter takes far longer than using one, and a moving slider asks for dates on every frame.
+private final class Formatters: @unchecked Sendable {
+    static let shared = Formatters()
+    private let lock = NSLock()
+    private var made: [String: DateFormatter] = [:]
+
+    func string(from date: Date, _ template: String, _ clock: LocalClock) -> String {
+        lock.lock(); defer { lock.unlock() }
+        let key = clock.timeZone.identifier + " " + template
+        if let formatter = made[key] { return formatter.string(from: date) }
         let formatter = DateFormatter()
-        formatter.calendar = calendar; formatter.timeZone = timeZone; formatter.locale = Locale(identifier: "en_IN")
+        formatter.calendar = clock.calendar; formatter.timeZone = clock.timeZone; formatter.locale = Locale(identifier: "en_IN")
         formatter.dateFormat = template
+        made[key] = formatter
         return formatter.string(from: date)
     }
 }

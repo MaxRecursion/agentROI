@@ -1,5 +1,5 @@
+import Accessibility
 import AgentROICore
-import Charts
 import SwiftUI
 
 struct AlternativesView: View {
@@ -26,8 +26,8 @@ struct AlternativesView: View {
         }
     }
 
-    private func rows(_ dashboard: Dashboard) -> [PlanEvaluation] {
-        let all = model.scale == 1 ? dashboard.report.evaluations : dashboard.evaluator.all(scale: model.scale)
+    private func rows(_ dashboard: Dashboard, scale: Double) -> [PlanEvaluation] {
+        let all = scale == 1 ? dashboard.report.evaluations : dashboard.evaluator.all(scale: scale)
         let inScope = all.filter { item in
             switch scope {
             case .budget: !item.plan.isFree && item.isPurchasable && item.fits(model.preferences.budget)
@@ -49,7 +49,9 @@ struct AlternativesView: View {
     private func compare(_ dashboard: Dashboard, _ width: CGFloat) -> some View {
         let detail: CGFloat = width >= 1_000 ? 400 : 300, table = width - detail - 3 * Gap.l
         let columns: Set<Column> = table >= 540 ? [.price, .saving, .use] : table >= 460 ? [.price, .saving] : [.price]
-        let rows = rows(dashboard), selected = rows.first { $0.id == model.selectedPlanID } ?? model.selectedEvaluation ?? rows.first
+        // With no plan chosen, the first one for today's workload stays open while the slider moves.
+        let rows = rows(dashboard, scale: model.scale), chosen = model.catalog.plan(model.selectedPlanID)?.id ?? self.rows(dashboard, scale: 1).first?.id
+        let selected = rows.first { $0.id == chosen } ?? model.evaluation(chosen) ?? rows.first
         return VStack(alignment: .leading, spacing: Gap.l) {
             HStack(alignment: .bottom, spacing: Gap.l) {
                 SegmentBar(options: [(Scope.budget, "Within \(INRFormat.string(model.preferences.budget))"), (.paid, "All paid"), (.free, "Free")], selection: $scope)
@@ -62,10 +64,10 @@ struct AlternativesView: View {
                     if rows.isEmpty { EmptyNote(symbol: "line.3.horizontal.decrease", title: "No plan fits this filter", text: "Try All paid, or raise the budget in Settings.") }
                     ForEach(rows) { row in
                         Hairline()
-                        PlanRow(item: row, isSelected: selected?.id == row.id, columns: columns)
+                        PlanRow(item: row, isSelected: selected?.id == row.id, columns: columns).equatable().sealed()
                     }
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity).animation(.settle, value: rows.map(\.id))
                 if let selected {
                     PlanDetail(evaluation: selected, dashboard: dashboard).id(selected.id)
                         .transition(.opacity.combined(with: .offset(x: 10))).frame(width: detail, alignment: .topLeading).panel()
@@ -93,12 +95,12 @@ struct AlternativesView: View {
     }
 }
 
-private struct PlanRow: View {
+private struct PlanRow: View, Equatable {
     @Environment(AppModel.self) private var model
-    var item: PlanEvaluation
-    var isSelected: Bool
+    let item: PlanEvaluation
+    let isSelected: Bool
     /// What fits beside the name. The detail panel always shows everything.
-    var columns: Set<AlternativesView.Column>
+    let columns: Set<AlternativesView.Column>
     @State private var isOver = false
     private var verdict: String {
         guard item.verdict == .missingFeature, let first = item.missingMandatory.first else { return item.verdict.title }
@@ -141,6 +143,13 @@ private struct PlanRow: View {
         .accessibilityElement(children: .combine).accessibilityAddTraits(isSelected ? .isSelected : [])
     }
     private var use: String { item.utilisation.map { (item.isPartial ? "≥ " : "") + "\(Int(($0 * 100).rounded()))%" } ?? "Unknown" }
+    /// Only what shows counts, so a step of the workload slider redraws just the rows it changes.
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        let (x, y) = (a.item, b.item)
+        return a.isSelected == b.isSelected && a.columns == b.columns && x.id == y.id && x.plan.name == y.plan.name && x.isCurrent == y.isCurrent
+            && x.verdict == y.verdict && x.missingMandatory == y.missingMandatory && x.isPartial == y.isPartial && x.cost?.total == y.cost?.total
+            && x.extraMonthly == y.extraMonthly && x.savings?.monthly == y.savings?.monthly && x.utilisation.map { ($0 * 100).rounded() } == y.utilisation.map { ($0 * 100).rounded() }
+    }
     @ViewBuilder private var saving: some View {
         if let saving = item.savings?.monthly {
             Text(saving >= 0 ? INRFormat.string(saving) : "+ " + INRFormat.string(-saving)).font(.figure(13.5, .medium))
@@ -216,43 +225,115 @@ private struct PlanDetail: View {
 /// The person's own last 30 days, run through a plan's published limits.
 struct ReplayChart: View {
     var replay: Replay
-    @State private var hovered: Date?
+    @State private var focus: Int?
     @State private var drawn = 0.0
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
-        let known = replay.days.filter { $0.level != nil }, top = max(1.15, (known.compactMap(\.level).max() ?? 1) * 1.08)
         VStack(alignment: .leading, spacing: Gap.s) {
             Text("Your last 30 days on this plan").font(.rowTitle).foregroundStyle(Ink.text)
             Text(caption).font(.note).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
-            if !known.isEmpty {
-                Chart {
-                    ForEach(known) { day in
-                        if replay.isCumulative {
-                            AreaMark(x: .value("Day", day.date), y: .value("Used", (day.level ?? 0) * drawn)).foregroundStyle(Ink.blue.opacity(0.14))
-                            LineMark(x: .value("Day", day.date), y: .value("Used", (day.level ?? 0) * drawn)).foregroundStyle(Ink.blue).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                        } else {
-                            BarMark(x: .value("Day", day.date, unit: .day, calendar: LocalClock.india.calendar), y: .value("Used", (day.level ?? 0) * drawn), width: .ratio(0.55)).foregroundStyle(levelColor(day.level ?? 0, base: Ink.blue)).cornerRadius(3)
+            if let peak = replay.days.compactMap(\.level).max() {
+                let top = ReplayPlot.top(for: peak)
+                ReplayPlot(replay: replay, focus: focus, top: top, drawn: drawn)
+                    .animation(still ? nil : .settle, value: top)
+                    .overlay {
+                        GeometryReader { proxy in
+                            Color.clear.contentShape(Rectangle()).onContinuousHover { phase in
+                                if case .active(let point) = phase { focus = ReplayPlot.index(at: point.x, in: proxy.size.width, of: replay.days.count) } else { focus = nil }
+                            }
                         }
                     }
-                    RuleMark(y: .value("Limit", 1)).foregroundStyle(Ink.text.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-                        .annotation(position: .top, alignment: .trailing, spacing: 2) { Text("Plan limit").font(.small).foregroundStyle(Ink.secondary) }
-                    if let day = focus { RuleMark(x: .value("Day", day.date)).foregroundStyle(Ink.hairline) }
-                }
-                .chartYScale(domain: 0...top).chartXScale(domain: (replay.days.first?.date ?? Date())...(replay.days.last?.date ?? Date()))
-                .chartXSelection(value: $hovered)
-                .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in AxisGridLine().foregroundStyle(Ink.hairline); AxisValueLabel { if let level = value.as(Double.self) { Text("\(Int((level * 100).rounded()))%").font(.small).foregroundStyle(Ink.tertiary) } } } }
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { value in AxisValueLabel { if let date = value.as(Date.self) { Text(LocalClock.india.format(date, "d MMM")).font(.small).foregroundStyle(Ink.tertiary) } } } }
-                .frame(height: 130)
-                .onAppear { withAnimation(still ? nil : .spring(duration: 0.9, bounce: 0.08)) { drawn = 1 } }
+                    .frame(height: 130)
+                    .onAppear { withAnimation(still ? nil : .spring(duration: 0.9, bounce: 0.08)) { drawn = 1 } }
             }
         }
     }
-    private var focus: ReplayDay? { hovered.flatMap { date in replay.days.first { LocalClock.india.dayIndex($0.date) == LocalClock.india.dayIndex(date) } } }
     private var caption: String {
-        guard let focus else { return replay.summary }
-        let day = LocalClock.india.format(focus.date, "d MMM")
-        guard let level = focus.level else { return "\(day): not tracked" }
-        return "\(day): \(Int((level * 100).rounded()))% \(replay.isCumulative ? "of the month's allowance used so far" : "of the tightest limit")"
+        guard let focus, replay.days.indices.contains(focus) else { return replay.summary }
+        let day = LocalClock.india.format(replay.days[focus].date, "d MMM")
+        guard let level = replay.days[focus].level else { return "\(day): not tracked" }
+        return "\(day): \(ReplayPlot.percent(level)) \(replay.isCumulative ? "of the month's allowance used so far" : "of the tightest limit")"
+    }
+}
+
+/// Drawn in one go, because it follows the workload slider. Its scale grows in steps, so the line moves and not the axis.
+private struct ReplayPlot: View, Animatable {
+    var replay: Replay
+    var focus: Int?
+    var top: Double
+    var drawn: Double
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(top, drawn) }
+        set { top = newValue.first; drawn = newValue.second }
+    }
+    private static let gutter: CGFloat = 40, head: CGFloat = 8, foot: CGFloat = 20
+
+    static func top(for peak: Double) -> Double { [1.25, 1.7, 2.3, 3.2, 4.6, 7, 12, 25].first { peak <= $0 * 0.96 } ?? peak * 1.1 }
+    static func index(at x: CGFloat, in width: CGFloat, of count: Int) -> Int? {
+        guard count > 0, width > gutter else { return nil }
+        return min(count - 1, max(0, Int((x - gutter) / (width - gutter) * CGFloat(count))))
+    }
+    static func percent(_ level: Double) -> String { "\(Int((level * 100).rounded()))%" }
+
+    var body: some View {
+        Canvas { context, size in draw(&context, size) }
+            .accessibilityElement().accessibilityLabel("Your last 30 days on this plan").accessibilityValue(replay.summary).accessibilityChartDescriptor(self)
+    }
+
+    private func draw(_ context: inout GraphicsContext, _ size: CGSize) {
+        let plot = CGRect(x: Self.gutter, y: Self.head, width: size.width - Self.gutter, height: size.height - Self.head - Self.foot)
+        let days = replay.days, slot = plot.width / CGFloat(max(1, days.count))
+        func x(_ index: Int) -> CGFloat { plot.minX + (CGFloat(index) + 0.5) * slot }
+        func y(_ level: Double) -> CGFloat { plot.maxY - plot.height * CGFloat(level / top) }
+        func rule(_ from: CGPoint, _ to: CGPoint) -> Path { Path { $0.move(to: from); $0.addLine(to: to) } }
+
+        let step = [0.5, 1, 2, 5, 10, 20].first { top / $0 <= 3.5 } ?? 50
+        for level in stride(from: 0, through: top, by: step) {
+            context.stroke(rule(CGPoint(x: plot.minX, y: y(level)), CGPoint(x: plot.maxX, y: y(level))), with: .color(Ink.hairline), lineWidth: 1)
+            context.draw(Text(Self.percent(level)).font(.small).foregroundStyle(Ink.tertiary), at: CGPoint(x: plot.minX - 6, y: y(level)), anchor: .trailing)
+        }
+        for index in stride(from: 3, to: days.count, by: 8) {
+            context.draw(Text(LocalClock.india.format(days[index].date, "d MMM")).font(.small).foregroundStyle(Ink.tertiary), at: CGPoint(x: x(index), y: size.height), anchor: .bottom)
+        }
+        if let focus, days.indices.contains(focus) {
+            context.stroke(rule(CGPoint(x: x(focus), y: plot.minY), CGPoint(x: x(focus), y: plot.maxY)), with: .color(Ink.tertiary), lineWidth: 1)
+        }
+
+        let known = days.indices.compactMap { index in days[index].level.map { (index: index, level: $0 * drawn) } }
+        if replay.isCumulative, let first = known.first, let last = known.last {
+            let line = Path { $0.addLines(known.map { CGPoint(x: x($0.index), y: y($0.level)) }) }
+            var area = line
+            area.addLine(to: CGPoint(x: x(last.index), y: plot.maxY)); area.addLine(to: CGPoint(x: x(first.index), y: plot.maxY)); area.closeSubpath()
+            context.fill(area, with: .color(Ink.blue.opacity(0.14)))
+            context.stroke(line, with: .color(Ink.blue), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            let marked = known.first { $0.index == focus } ?? last
+            let spot = CGRect(x: x(marked.index) - 4, y: y(marked.level) - 4, width: 8, height: 8)
+            context.fill(Path(ellipseIn: spot.insetBy(dx: -2, dy: -2)), with: .color(Ink.surface))
+            context.fill(Path(ellipseIn: spot), with: .color(Ink.blue))
+        } else {
+            for day in known {
+                let bar = CGRect(x: x(day.index) - slot * 0.28, y: y(day.level), width: slot * 0.56, height: max(0, plot.maxY - y(day.level)))
+                let corner = min(3, bar.height, bar.width / 2)
+                context.fill(Path(roundedRect: bar, cornerRadii: RectangleCornerRadii(topLeading: corner, topTrailing: corner)), with: .color(levelColor(days[day.index].level ?? 0, base: Ink.blue)))
+            }
+        }
+
+        context.stroke(rule(CGPoint(x: plot.minX, y: y(1)), CGPoint(x: plot.maxX, y: y(1))), with: .color(Ink.text.opacity(0.6)), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+        // Credits add up towards the right, so the left is free.
+        let side: CGFloat = replay.isCumulative ? plot.minX + 4 : plot.maxX
+        context.draw(Text("Plan limit").font(.small).foregroundStyle(Ink.secondary), at: CGPoint(x: side, y: y(1) - 3), anchor: replay.isCumulative ? .bottomLeading : .bottomTrailing)
+    }
+}
+
+extension ReplayPlot: AXChartDescriptorRepresentable {
+    func makeChartDescriptor() -> AXChartDescriptor {
+        let known = replay.days.compactMap { day in day.level.map { (name: LocalClock.india.format(day.date, "d MMM"), level: $0) } }
+        return AXChartDescriptor(
+            title: "Your last 30 days on this plan", summary: replay.summary,
+            xAxis: AXCategoricalDataAxisDescriptor(title: "Day", categoryOrder: known.map(\.name)),
+            yAxis: AXNumericDataAxisDescriptor(title: "Used", range: 0...max(1, known.map(\.level).max() ?? 1), gridlinePositions: [1]) { Self.percent($0) },
+            additionalAxes: [], series: [AXDataSeriesDescriptor(name: "Used", isContinuous: replay.isCumulative, dataPoints: known.map { AXDataPoint(x: $0.name, y: $0.level) })]
+        )
     }
 }
 

@@ -184,14 +184,19 @@ struct Meter: View {
     var color: Color = Ink.blue
     var height: CGFloat = 6
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Ink.text.opacity(0.08))
-                if let share { Capsule().fill(color).frame(width: max(height, proxy.size.width * min(1, max(0, share)))).animation(.settle, value: share) }
-            }
+        Capsule().fill(Ink.text.opacity(0.08))
+            .overlay { if let share { Level(share: min(1, max(0, share))).fill(color).animation(.settle, value: share) } }
+            .frame(height: height)
+            .accessibilityHidden(true)
+    }
+
+    /// Drawn instead of laid out, so a table full of meters can follow the workload slider.
+    private struct Level: Shape {
+        var share: Double
+        var animatableData: Double { get { share } set { share = newValue } }
+        func path(in rect: CGRect) -> Path {
+            Capsule().path(in: CGRect(x: rect.minX, y: rect.minY, width: max(rect.height, rect.width * min(1, max(0, share))), height: rect.height))
         }
-        .frame(height: height)
-        .accessibilityHidden(true)
     }
 }
 
