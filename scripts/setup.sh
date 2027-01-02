@@ -62,7 +62,7 @@ build() {
 install_ready_built() {
   local from="$1" unpacked app="/Applications/$name.app"
   [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ] || stop "The ready-built copy is for Macs with Apple silicon. Install Xcode, then run this again to build your own."
-  step "Installing the ready-built copy from $from…"
+  step "Installing the ready-built copy from ${from}…"
   unpacked=$(mktemp -d)
   # It has no paid Apple certificate, so macOS would block the first start. Running this script is your OK, hence --noqtn.
   case "$from" in *.zip) ditto -x -k --noqtn "$from" "$unpacked" ;; *) ditto --noqtn "$from" "$unpacked/$name.app" ;; esac
